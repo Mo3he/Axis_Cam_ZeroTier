@@ -7,6 +7,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 1.16.18 - 2026-11-29
 
+- Settings can no longer hold a line break, whoever set it (settings page,
+  API or `param.cgi`): the app removes it within 30 s. AXIS OS cannot read a
+  line break back from a setting, so the next install or upgrade failed,
+  AXIS OS removed the app, and installing it again could fail the same way.
 - Update to upstream 1.16.2.
 - Report a deauthorized node. The status stayed "connected" after the
   controller revoked the node; the app now shows "waiting for authorization"

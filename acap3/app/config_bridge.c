@@ -22,6 +22,8 @@
 #include <errno.h>
 #include <signal.h>
 
+#include "param_lines.h"
+
 #define APP_NAME        "ZeroTier_VPN"
 #define CONFIG_FILE     "/usr/local/packages/ZeroTier_VPN/config.txt"
 #define ZT_BINARY       "/usr/local/packages/ZeroTier_VPN/lib/zerotier-userspace"
@@ -388,6 +390,7 @@ int main(void) {
         if (error) g_error_free(error);
         return 1;
     }
+    param_lines_watch(handle);
     g_ax_handle = handle;
     g_last_params = read_parameter_snapshot(handle);
 
