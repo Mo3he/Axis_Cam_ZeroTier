@@ -7,6 +7,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 1.16.18 - 2026-11-29
 
+- Changing the forwarded ports no longer makes the status show "waiting for
+  authorization" with no ZeroTier IP for a moment; the camera never left the
+  network.
 - Settings can no longer hold a line break, whoever set it (settings page,
   API or `param.cgi`): the app removes it within 30 s. AXIS OS cannot read a
   line break back from a setting, so the next install or upgrade failed,
