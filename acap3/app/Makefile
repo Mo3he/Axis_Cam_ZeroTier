@@ -1,5 +1,5 @@
 PROGS     = ZeroTier_VPN
-SRCS      = config_bridge.c
+SRCS      = config_bridge.c param_lines.c
 OBJS      = $(SRCS:.c=.o)
 STRIP ?= strip
 

@@ -24,6 +24,8 @@
 #include <errno.h>
 #include <signal.h>
 
+#include "param_lines.h"
+
 #define APP_NAME        "ZeroTier_VPN"
 #define CONFIG_FILE     "/usr/local/packages/ZeroTier_VPN/config.txt"
 #define ZT_BINARY       "/usr/local/packages/ZeroTier_VPN/lib/zerotier-userspace"
@@ -476,6 +478,11 @@ static int http_apply_settings(AXParameter *handle, const char *body, size_t len
                     size_t nlen = (size_t)(eq - seg);
                     gchar *name = g_strndup(seg, nlen);
                     gchar *value = http_url_decode(eq + 1, seg_len - nlen - 1);
+                    gchar *clean = param_lines_clean(value);
+                    if (clean) {
+                        g_free(value);
+                        value = clean;
+                    }
                     if (http_is_known_param(name)) {
                         GError *err = NULL;
                         if (ax_parameter_set(handle, name, value, TRUE, &err)) {
@@ -639,6 +646,7 @@ int main(void) {
         if (error) g_error_free(error);
         return 1;
     }
+    param_lines_watch(handle);
     g_ax_handle = handle;
     g_last_params = read_parameter_snapshot(handle);
 
