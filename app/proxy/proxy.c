@@ -1133,7 +1133,10 @@ int main(int argc, char *argv[]) {
                    cfg.network_id, (unsigned long long)zts_node_get_id(),
                    custom_planet ? "your self-hosted ZeroTier controller" : "ZeroTier Central");
         }
-        write_status("waiting_auth", node_hex, NULL, cfg.network_id, 0, 0);
+        /* A listener-only reload stays joined: keep reporting it as connected
+           rather than flashing "waiting for authorization" with no address. */
+        if (!zts_addr_is_assigned(nwid, ZTS_AF_INET))
+            write_status("waiting_auth", node_hex, NULL, cfg.network_id, 0, 0);
 
         int got_addr = 0;
         for (int i = 0; i < 300 && !shutdown_requested && !reload_requested; i++) {
