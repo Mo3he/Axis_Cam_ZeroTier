@@ -5,8 +5,9 @@ links to its full release notes on GitHub.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## Unreleased
+## 1.16.18 - 2026-11-29
 
+- Update to upstream 1.16.2.
 - Report a deauthorized node. The status stayed "connected" after the
   controller revoked the node; the app now shows "waiting for authorization"
   and rejoins when it is authorized again.
