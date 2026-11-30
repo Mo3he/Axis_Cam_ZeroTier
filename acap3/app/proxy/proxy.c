@@ -967,7 +967,7 @@ int main(int argc, char *argv[]) {
 
     {
         char node_hex[20];
-        snprintf(node_hex, sizeof(node_hex), "%llx",
+        snprintf(node_hex, sizeof(node_hex), "%010llx",
                  (unsigned long long)zts_node_get_id());
         syslog(LOG_INFO, "Node online, ID: %s", node_hex);
         write_status("waiting_config", node_hex, NULL, NULL, 0, 0);
@@ -976,7 +976,7 @@ int main(int argc, char *argv[]) {
     /* Main loop: load config, join network, run proxy */
     while (!shutdown_requested) {
         char node_hex[20];
-        snprintf(node_hex, sizeof(node_hex), "%llx",
+        snprintf(node_hex, sizeof(node_hex), "%010llx",
                  (unsigned long long)zts_node_get_id());
 
         config_t cfg;
@@ -999,7 +999,7 @@ int main(int argc, char *argv[]) {
         }
 
         if (current_nwid != 0 && current_nwid != nwid) {
-            syslog(LOG_INFO, "Leaving network %llx", (unsigned long long)current_nwid);
+            syslog(LOG_INFO, "Leaving network %016llx", (unsigned long long)current_nwid);
             zts_net_leave(current_nwid);
             current_nwid = 0;
         }
@@ -1021,7 +1021,7 @@ int main(int argc, char *argv[]) {
             snprintf(roots_path, sizeof(roots_path), "%s/roots", STATE_DIR);
             bool custom_planet = (stat(roots_path, &rst) == 0);
             syslog(LOG_INFO, "Waiting for address assignment on network %s "
-                   "(authorize node %llx in %s)",
+                   "(authorize node %010llx in %s)",
                    cfg.network_id, (unsigned long long)zts_node_get_id(),
                    custom_planet ? "your self-hosted ZeroTier controller" : "ZeroTier Central");
         }
@@ -1041,7 +1041,7 @@ int main(int argc, char *argv[]) {
 
         if (!got_addr) {
             syslog(LOG_WARNING, "Timed out waiting for address — "
-                   "ensure node %llx is authorized in ZeroTier Central",
+                   "ensure node %010llx is authorized in ZeroTier Central",
                    (unsigned long long)zts_node_get_id());
             zts_util_delay(10000);
             continue;
