@@ -7,6 +7,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## Unreleased
 
+- The node ID shown on the settings page, in the status API and in the log
+  now always has its 10 digits. A node ID starting with 0 (such as
+  `04b5e17880`) was shown without it (`4b5e17880`), so authorizing that ID in
+  ZeroTier Central or a self-hosted controller did not match the camera, and
+  it never got an address. Network IDs in the log keep their 16 digits too.
 - When the camera cannot reach ZeroTier's root servers, the log now says why
   (a minute after start, then every 5 minutes): ZeroTier needs outbound UDP
   (port 9993). Before, the status stayed "Starting" with no explanation. The
