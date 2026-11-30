@@ -61,8 +61,7 @@ stack) with ZeroTierOne 1.16.0 as the core engine, which means:
 
 ### Tested on
 
-Device tests of v1.16.18 (2026-11-30) on real cameras, by the
-[device-test harness](https://github.com/Mo3he/axis-acap-standards/blob/main/STANDARD.md):
+Device tests of v1.16.18 (2026-11-30) on real cameras:
 
 | Device | AXIS OS | Architecture | Result |
 |---|---|---|---|
