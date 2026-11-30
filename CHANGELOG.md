@@ -5,6 +5,13 @@ links to its full release notes on GitHub.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## Unreleased
+
+- When the camera cannot reach ZeroTier's root servers, the log now says why
+  (a minute after start, then every 5 minutes): ZeroTier needs outbound UDP
+  (port 9993). Before, the status stayed "Starting" with no explanation. The
+  README lists the requirement.
+
 ## 1.16.18 - 2026-11-29
 
 - Changing the forwarded ports no longer makes the status show "waiting for
