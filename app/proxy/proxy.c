@@ -1055,9 +1055,18 @@ int main(int argc, char *argv[]) {
 
     write_status("starting", NULL, NULL, NULL, 0, 0);
     syslog(LOG_INFO, "Waiting for ZeroTier node to come online...");
+    /* Without outbound UDP (port 9993) the node never reaches ZeroTier's root
+       servers and waits here; say so instead of looking stuck. */
+    time_t offline_since = time(NULL), next_warning = offline_since + 60;
     while (!zts_node_is_online()) {
         if (shutdown_requested) goto cleanup;
         zts_util_delay(200);
+        if (time(NULL) >= next_warning) {
+            syslog(LOG_WARNING, "Still offline after %ld s: the node cannot reach ZeroTier's root servers. "
+                   "ZeroTier needs outbound UDP (port 9993); check the firewall.",
+                   (long)(time(NULL) - offline_since));
+            next_warning += 300;
+        }
     }
 
     {

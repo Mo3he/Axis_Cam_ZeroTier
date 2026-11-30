@@ -176,6 +176,12 @@ automatically falls back to the next available port (8181/8282/8383 for HTTP,
 1081/1082/1083 for SOCKS5). The actual port in use is shown in the web UI under
 **Proxy Addresses**.*
 
+> **Network requirement:** the camera must be able to send UDP to the internet
+> (ZeroTier uses port 9993) to reach ZeroTier's root servers. On a network that
+> blocks outbound UDP the status stays **Starting** and the log warns "Still
+> offline … ZeroTier needs outbound UDP". Unlike the ZeroTier desktop client,
+> the embedded library has no TCP fallback.
+
 > **Security:** the direct port forwarders and inbound SOCKS5 are reachable by
 > any authorized member of your ZeroTier network. Control access with ZeroTier's
 > member authorization and flow rules, and keep the camera behind its normal
