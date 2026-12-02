@@ -1,6 +1,8 @@
 # Built on the pre-built libzt base so code-only rebuilds skip the slow clone and
 # cmake steps. Build the base first with:  sh acap3/build.sh --build-base
-FROM zerotier-libzt-base-acap3
+# build.sh passes the base tagged with a hash of Dockerfile.libzt.
+ARG LIBZT_BASE=zerotier-libzt-base-acap3
+FROM ${LIBZT_BASE}
 
 COPY ./app /opt/app/
 # copy the repo LICENSE so create-package.sh can find it

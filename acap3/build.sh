@@ -25,17 +25,20 @@ TMPBASE=$(cd -P "${TMPDIR:-/tmp}" && pwd)
 BUILD_FLAGS=''
 if [ "${CTR}" = 'podman' ]; then BUILD_FLAGS='--layers'; fi
 
-# The base image is built when missing; --build-base forces a rebuild (needed
-# after bumping LIBZT_VERSION, ZT_CORE_VERSION, or the SDK image version).
+# The base image is built when missing (its tag follows Dockerfile.libzt);
+# --build-base forces a rebuild.
 FORCE_BASE=0
 for arg in "$@"; do
 	[ "$arg" = '--build-base' ] && FORCE_BASE=1
 done
 
-if [ "$FORCE_BASE" = '1' ] || ! ${CTR} image exists 'zerotier-libzt-base-acap3' 2>/dev/null; then
+# Tagged with a hash of Dockerfile.libzt, so a changed libzt build is rebuilt.
+BASE_HASH=$({ sha256sum "$REPO_ROOT/Dockerfile.libzt" 2>/dev/null || shasum -a 256 "$REPO_ROOT/Dockerfile.libzt"; } | cut -c1-12)
+BASE_TAG="zerotier-libzt-base-acap3:${BASE_HASH}"
+if [ "$FORCE_BASE" = '1' ] || ! ${CTR} image inspect "${BASE_TAG}" >/dev/null 2>&1; then
 	echo '==> Building libzt base for ACAP 3 armv7hf (one-time, ~10-20 min)...'
 	${CTR} build ${BUILD_FLAGS} \
-		--tag 'zerotier-libzt-base-acap3' \
+		--tag "${BASE_TAG}" \
 		-f "$REPO_ROOT/Dockerfile.libzt" \
 		"$REPO_ROOT"
 else
@@ -46,7 +49,7 @@ echo '==> Cleaning old .eap files...'
 rm -f "$PARENT_ROOT"/*_acap3.eap
 
 echo '==> Building ACAP 3 armv7hf (for AXIS OS 9.x / 10.x cameras)...'
-${CTR} build ${BUILD_FLAGS} --tag 'zerotier-vpn-acap3-armv7hf' "$REPO_ROOT"
+${CTR} build ${BUILD_FLAGS} --build-arg LIBZT_BASE="${BASE_TAG}" --tag 'zerotier-vpn-acap3-armv7hf' "$REPO_ROOT"
 
 echo '==> Extracting .eap package...'
 CID=$(${CTR} create 'zerotier-vpn-acap3-armv7hf')

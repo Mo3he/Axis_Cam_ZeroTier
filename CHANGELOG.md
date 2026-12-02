@@ -7,6 +7,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## Unreleased
 
+- No more "unable to write to file: …/networks.d/<network>.conf (I/O error)"
+  in the log whenever the camera leaves or rejoins a network. Nothing failed:
+  libzt reported storing an empty network config (zero bytes) as an error.
 - The node ID shown on the settings page, in the status API and in the log
   now always has its 10 digits. A node ID starting with 0 (such as
   `04b5e17880`) was shown without it (`4b5e17880`), so authorizing that ID in

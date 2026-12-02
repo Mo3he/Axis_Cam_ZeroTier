@@ -36,10 +36,13 @@ for arg in "$@"; do
 	esac
 done
 [ -z "$ARCHS" ] && ARCHS='aarch64 armv7hf'
+BASE_HASH=$({ sha256sum "$REPO_ROOT/Dockerfile.libzt" 2>/dev/null || shasum -a 256 "$REPO_ROOT/Dockerfile.libzt"; } | cut -c1-12)
 
 for ARCH in $ARCHS; do
-	BASE_TAG="zerotier-libzt-base-${ARCH}"
-	if [ "$FORCE_BASE" = '1' ] || ! ${CTR} image exists "${BASE_TAG}" 2>/dev/null; then
+	# Tagged with a hash of Dockerfile.libzt, so a changed libzt build (version,
+	# patches) is rebuilt instead of reusing a stale cached base.
+	BASE_TAG="zerotier-libzt-base-${ARCH}:${BASE_HASH}"
+	if [ "$FORCE_BASE" = '1' ] || ! ${CTR} image inspect "${BASE_TAG}" >/dev/null 2>&1; then
 		echo "==> Building libzt base for ${ARCH} (one-time, ~10-20 min)..."
 		${CTR} build ${BUILD_FLAGS} \
 			--build-arg ARCH="${ARCH}" \
@@ -57,7 +60,9 @@ rm -rf "$REPO_ROOT/debug"
 
 for ARCH in $ARCHS; do
 	echo "==> Building ${ARCH}..."
-	${CTR} build ${BUILD_FLAGS} --build-arg ARCH="${ARCH}" --tag "zerotier-vpn-${ARCH}" "$REPO_ROOT"
+	${CTR} build ${BUILD_FLAGS} --build-arg ARCH="${ARCH}" \
+		--build-arg LIBZT_BASE="zerotier-libzt-base-${ARCH}:${BASE_HASH}" \
+		--tag "zerotier-vpn-${ARCH}" "$REPO_ROOT"
 
 	echo "==> Extracting ${ARCH} .eap package..."
 	CID=$(${CTR} create "zerotier-vpn-${ARCH}")
