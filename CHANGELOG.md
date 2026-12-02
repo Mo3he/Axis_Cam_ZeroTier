@@ -7,9 +7,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## Unreleased
 
-- The "unable to write to file" warning from ZeroTier's state store now says
-  why the write failed and how much it was writing, instead of a bare
-  "(I/O error)"; an empty state object is no longer reported as a failure.
+- Leaving a network now deletes its cached config. libzt took ZeroTier's
+  "delete" (-1) as a 4 GB write: the file was truncated instead of removed and
+  the log showed "unable to write to file: …/networks.d/<network>.conf (I/O
+  error)" on every leave. Write warnings now also say why a write failed.
 - The node ID shown on the settings page, in the status API and in the log
   now always has its 10 digits. A node ID starting with 0 (such as
   `04b5e17880`) was shown without it (`4b5e17880`), so authorizing that ID in
