@@ -36,11 +36,12 @@ for arg in "$@"; do
 	esac
 done
 [ -z "$ARCHS" ] && ARCHS='aarch64 armv7hf'
-BASE_HASH=$({ sha256sum "$REPO_ROOT/Dockerfile.libzt" 2>/dev/null || shasum -a 256 "$REPO_ROOT/Dockerfile.libzt"; } | cut -c1-12)
+BASE_HASH=$(cat "$REPO_ROOT/Dockerfile.libzt" "$REPO_ROOT/libzt/patch_nodeservice.py" |
+	{ sha256sum 2>/dev/null || shasum -a 256; } | cut -c1-12)
 
 for ARCH in $ARCHS; do
-	# Tagged with a hash of Dockerfile.libzt, so a changed libzt build (version,
-	# patches) is rebuilt instead of reusing a stale cached base.
+	# Tagged with a hash of Dockerfile.libzt and its patch, so a changed libzt
+	# build (version, patches) is rebuilt instead of reusing a stale cached base.
 	BASE_TAG="zerotier-libzt-base-${ARCH}:${BASE_HASH}"
 	if [ "$FORCE_BASE" = '1' ] || ! ${CTR} image inspect "${BASE_TAG}" >/dev/null 2>&1; then
 		echo "==> Building libzt base for ${ARCH} (one-time, ~10-20 min)..."

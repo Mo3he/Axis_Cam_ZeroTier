@@ -32,15 +32,16 @@ for arg in "$@"; do
 	[ "$arg" = '--build-base' ] && FORCE_BASE=1
 done
 
-# Tagged with a hash of Dockerfile.libzt, so a changed libzt build is rebuilt.
-BASE_HASH=$({ sha256sum "$REPO_ROOT/Dockerfile.libzt" 2>/dev/null || shasum -a 256 "$REPO_ROOT/Dockerfile.libzt"; } | cut -c1-12)
+# Tagged with a hash of Dockerfile.libzt and its patch, so a changed libzt build is rebuilt.
+BASE_HASH=$(cat "$REPO_ROOT/Dockerfile.libzt" "$PARENT_ROOT/libzt/patch_nodeservice.py" |
+	{ sha256sum 2>/dev/null || shasum -a 256; } | cut -c1-12)
 BASE_TAG="zerotier-libzt-base-acap3:${BASE_HASH}"
 if [ "$FORCE_BASE" = '1' ] || ! ${CTR} image inspect "${BASE_TAG}" >/dev/null 2>&1; then
 	echo '==> Building libzt base for ACAP 3 armv7hf (one-time, ~10-20 min)...'
 	${CTR} build ${BUILD_FLAGS} \
 		--tag "${BASE_TAG}" \
 		-f "$REPO_ROOT/Dockerfile.libzt" \
-		"$REPO_ROOT"
+		"$PARENT_ROOT"
 else
 	echo '==> libzt base for ACAP 3 already built — skipping'
 fi
