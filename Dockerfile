@@ -1,7 +1,9 @@
 # Built on the pre-built libzt base so code-only rebuilds skip the slow clone and
 # cmake steps. Build the base first with:  sh build.sh --build-base
 ARG ARCH=aarch64
-FROM zerotier-libzt-base-${ARCH}
+# build.sh passes the base tagged with a hash of Dockerfile.libzt.
+ARG LIBZT_BASE=zerotier-libzt-base-${ARCH}
+FROM ${LIBZT_BASE}
 # Re-declare after FROM so it's available to RUN instructions
 ARG ARCH
 
