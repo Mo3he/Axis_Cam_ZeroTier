@@ -5,8 +5,9 @@ links to its full release notes on GitHub.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## Unreleased
+## 1.16.18-1 - 2026-12-06
 
+- Changes to the app; still upstream 1.16.2.
 - Declared minimum AXIS OS (`compatibleOsVersions`) lowered from 12.10.68 to 11.11, the oldest AXIS OS the app is device-tested on. AXIS OS before 12.10 ignores the field; on 10.x the settings page cannot reach the app (reverse proxies need 11.8 or later).
 - The node ID shown on the settings page, in the status API and in the log
   now always has its 10 digits. A node ID starting with 0 (such as
