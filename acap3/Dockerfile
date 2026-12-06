@@ -36,9 +36,13 @@ RUN . /opt/axis/acapsdk/environment-setup* && \
 
 # ACAP 2.x (EmbeddedDevelopment 2.x) firmware rejects some package.conf values
 # create-package.sh writes, e.g. APPTYPE="native" instead of the arch; repack.
-RUN . /opt/axis/acapsdk/environment-setup* && create-package.sh && \
-    EAP=$(ls *.eap) && \
+# The version is read first: create-package.sh rewrites package.conf without VERSION=,
+# and a package with empty APP*VERSION fields is refused by the camera (upload error 13).
+RUN . /opt/axis/acapsdk/environment-setup* && \
     PKGVER=$(sed -n 's/^VERSION=//p' package.conf) && \
+    [ -n "${PKGVER}" ] || { echo "package.conf has no VERSION=" >&2; exit 1; } && \
+    create-package.sh && \
+    EAP=$(ls *.eap) && \
     MAJOR=$(echo ${PKGVER} | cut -d. -f1) && \
     MINOR=$(echo ${PKGVER} | cut -d. -f2) && \
     MICRO=$(echo ${PKGVER} | cut -d. -f3) && \
