@@ -9,6 +9,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 - Changes to the app; still upstream 1.16.2.
 - Declared minimum AXIS OS (`compatibleOsVersions`) lowered from 12.10.68 to 11.11, the oldest AXIS OS the app is device-tested on. AXIS OS before 12.10 ignores the field; on 10.x the settings page cannot reach the app (reverse proxies need 11.8 or later).
+- Leaving a network now deletes its cached config. libzt took ZeroTier's
+  "delete" (-1) as a 4 GB write: the file was truncated instead of removed and
+  the log showed "unable to write to file: …/networks.d/<network>.conf (I/O
+  error)" on every leave. Write warnings now also say why a write failed.
 - The node ID shown on the settings page, in the status API and in the log
   now always has its 10 digits. A node ID starting with 0 (such as
   `04b5e17880`) was shown without it (`4b5e17880`), so authorizing that ID in
@@ -20,6 +24,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   README lists the requirement.
 - The `_acap3` packages (for AXIS OS before 11) failed to install with
   error 29 because their version was empty. They now carry the app version.
+- The settings page links to the source code and licenses.
 
 ## 1.16.18 - 2026-11-29
 
