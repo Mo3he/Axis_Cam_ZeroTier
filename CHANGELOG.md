@@ -18,6 +18,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   (a minute after start, then every 5 minutes): ZeroTier needs outbound UDP
   (port 9993). Before, the status stayed "Starting" with no explanation. The
   README lists the requirement.
+- The `_acap3` packages (for AXIS OS before 11) failed to install with
+  error 29 because their version was empty. They now carry the app version.
 
 ## 1.16.18 - 2026-11-29
 
