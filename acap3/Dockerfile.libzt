@@ -4,7 +4,7 @@
 #   podman build --layers -t zerotier-libzt-base-acap3 -f Dockerfile.libzt .
 
 ARG UBUNTU_VERSION=20.04
-FROM axisecp/acap-sdk:3.5-armv7hf-ubuntu${UBUNTU_VERSION}
+FROM axisecp/acap-sdk:3.5-armv7hf-ubuntu$UBUNTU_VERSION
 
 RUN apt-get update -qq && apt-get install -y --no-install-recommends \
     cmake git ca-certificates && \
@@ -14,10 +14,10 @@ COPY libzt/patch_nodeservice.py /tmp/patch_nodeservice.py
 # libzt: ZeroTier Sockets SDK (userspace networking, no TUN needed)
 ARG LIBZT_VERSION=1.8.10
 ARG ZT_CORE_VERSION=1.16.2
-RUN git clone --branch ${LIBZT_VERSION} \
+RUN git clone --branch $LIBZT_VERSION \
     https://github.com/zerotier/libzt.git /tmp/libzt && \
     cd /tmp/libzt && git submodule update --init --recursive && \
-    cd ext/ZeroTierOne && git fetch --tags && git checkout ${ZT_CORE_VERSION} && cd /tmp/libzt && \
+    cd ext/ZeroTierOne && git fetch --tags && git checkout $ZT_CORE_VERSION && cd /tmp/libzt && \
     sed -i '/include_directories(\${ZTO_SRC_DIR}\/ext\/libnatpmp)/a include_directories(\${ZTO_SRC_DIR}\/ext\/prometheus-cpp-lite-1.0\/core\/include)\ninclude_directories(\${ZTO_SRC_DIR}\/ext\/prometheus-cpp-lite-1.0\/simpleapi\/include)' CMakeLists.txt && \
     sed -i 's|_node = new Node(this, (void\*)0, \&cb, OSUtils::now());|ZT_Node_Config ztcfg = {}; _node = new Node(this, (void*)0, \&ztcfg, \&cb, OSUtils::now());|' src/NodeService.cpp && \
     python3 /tmp/patch_nodeservice.py && \
@@ -33,10 +33,10 @@ RUN . /opt/axis/acapsdk/environment-setup* && \
     CXX_PATH=$(which $CXX_BIN) && \
     printf 'set(CMAKE_SYSTEM_NAME Linux)\n' > /tmp/toolchain.cmake && \
     printf 'set(CMAKE_SYSTEM_PROCESSOR arm)\n' >> /tmp/toolchain.cmake && \
-    printf 'set(CMAKE_C_COMPILER %s)\n' "${CC_PATH}" >> /tmp/toolchain.cmake && \
-    printf 'set(CMAKE_CXX_COMPILER %s)\n' "${CXX_PATH}" >> /tmp/toolchain.cmake && \
-    printf 'set(CMAKE_SYSROOT %s)\n' "${SDKTARGETSYSROOT}" >> /tmp/toolchain.cmake && \
-    printf 'set(CMAKE_FIND_ROOT_PATH %s)\n' "${SDKTARGETSYSROOT}" >> /tmp/toolchain.cmake && \
+    printf 'set(CMAKE_C_COMPILER %s)\n' "$CC_PATH" >> /tmp/toolchain.cmake && \
+    printf 'set(CMAKE_CXX_COMPILER %s)\n' "$CXX_PATH" >> /tmp/toolchain.cmake && \
+    printf 'set(CMAKE_SYSROOT %s)\n' "$SDKTARGETSYSROOT" >> /tmp/toolchain.cmake && \
+    printf 'set(CMAKE_FIND_ROOT_PATH %s)\n' "$SDKTARGETSYSROOT" >> /tmp/toolchain.cmake && \
     printf 'set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)\n' >> /tmp/toolchain.cmake && \
     printf 'set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY ONLY)\n' >> /tmp/toolchain.cmake && \
     printf 'set(CMAKE_FIND_ROOT_PATH_MODE_INCLUDE ONLY)\n' >> /tmp/toolchain.cmake && \
@@ -52,4 +52,4 @@ RUN . /opt/axis/acapsdk/environment-setup* && \
         -DBUILD_SHARED_LIB=OFF \
         -DBUILD_HOST_SELFTEST=OFF \
         -DALLOW_INSTALL_TARGET=OFF && \
-    make -j"${MAKE_JOBS}" zt-static
+    make -j"$MAKE_JOBS" zt-static

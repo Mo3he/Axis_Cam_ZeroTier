@@ -113,23 +113,23 @@ endpoint.
 
 ```sh
 curl --digest -u <username>:<password> \
-  "http://<device-ip>/axis-cgi/param.cgi?action=list&group=root.ZeroTier_VPN.NetworkID"
+  'http://<device-ip>/axis-cgi/param.cgi?action=list&group=root.ZeroTier_VPN.NetworkID'
 ```
 
 **Set a new Network ID:**
 
 ```sh
 curl --digest -u <username>:<password> \
-  --data "action=update&root.ZeroTier_VPN.NetworkID=<16-char-hex-id>" \
-  "http://<device-ip>/axis-cgi/param.cgi"
+  --data 'action=update&root.ZeroTier_VPN.NetworkID=<16-char-hex-id>' \
+  'http://<device-ip>/axis-cgi/param.cgi'
 ```
 
 **Clear the Network ID** (disconnects from ZeroTier):
 
 ```sh
 curl --digest -u <username>:<password> \
-  --data "action=update&root.ZeroTier_VPN.NetworkID=" \
-  "http://<device-ip>/axis-cgi/param.cgi"
+  --data 'action=update&root.ZeroTier_VPN.NetworkID=' \
+  'http://<device-ip>/axis-cgi/param.cgi'
 ```
 
 A successful response returns `OK`. The app detects the parameter change and
@@ -165,8 +165,8 @@ for troubleshooting. The gateway can also be set through the parameter API:
 
 ```sh
 curl --digest -u <username>:<password> \
-  --data "action=update&root.ZeroTier_VPN.ManagedGateway=<gateway-ip>" \
-  "http://<device-ip>/axis-cgi/param.cgi"
+  --data 'action=update&root.ZeroTier_VPN.ManagedGateway=<gateway-ip>' \
+  'http://<device-ip>/axis-cgi/param.cgi'
 ```
 
 ## Ports & security
