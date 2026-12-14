@@ -32,7 +32,6 @@ configuration. ZeroTier achieves this in a secure, simple, and lightweight way.
 - [Ports & security](#ports--security)
 - [How it works](#how-it-works)
 - [Build from source](#build-from-source)
-- [Roadmap](#roadmap)
 - [Links](#links)
 - [License](#license)
 
@@ -59,16 +58,7 @@ stack) with ZeroTierOne 1.16.0 as the core engine, which means:
 > Most cameras use the **ACAP 4** build. Use the **ACAP 3** build only on legacy
 > cameras that don't support ACAP 4 (typically AXIS OS 9–10).
 
-### Tested on
-
-Device tests of v1.16.18 (2026-11-30) on real cameras:
-
-| Device | AXIS OS | Architecture | Result |
-|---|---|---|---|
-| AXIS P7304 Video Encoder | 11.11.238 | armv7hf | passed |
-| AXIS P3288-LV Dome Camera | 12.11.77 | aarch64 | passed |
-| AXIS D6310 Air Quality Sensor | 13.0.114 | aarch64 | passed |
-| AXIS M3098-LV Dome Camera | 13.0.114 | aarch64 | passed |
+Tested on AXIS OS 11.11, 12.11 and 13.
 
 ## Installation
 
@@ -202,7 +192,9 @@ automatically falls back to the next available port (8181/8282/8383 for HTTP,
   (HTTPS), and 554 (RTSP)) on the ZeroTier IP are transparently forwarded to
   the camera's local services. Point your browser or RTSP client directly at
   the ZeroTier IP. Every configured port is reachable by authorized ZeroTier
-  members.
+  members. Forwarded connections reach the camera on `[::1]`, because the
+  AXIS OS 13 web server answers `127.0.0.1` in plain HTTP on every port, 443
+  included.
 - **Inbound SOCKS5 on `<zerotier-ip>:1080`:** configure any SOCKS5-aware client
   to use `<zerotier-ip>:1080` for access to any camera port from the ZeroTier
   network.
@@ -240,38 +232,6 @@ SDK version), pass `--build-base`:
 ./build.sh --build-base
 ./acap3/build.sh --build-base
 ```
-
-## Roadmap
-
-### AXIS OS 13 Preparation
-
-AXIS OS 13 is scheduled for release in September 2026 and introduces several
-breaking changes that affect all ACAP applications. A preview build with all
-breaking changes is available for testing.
-
-- [ ] **Recompile for 64-bit time (Y2038)** - AXIS OS 13 switches to a 64-bit
-  time interface to solve the Year 2038 problem. All ACAP applications must be
-  recompiled against the updated SDK or the device will roll back the OS upgrade.
-  Both ACAP 4 and ACAP 3 builds need to be updated.
-- [ ] **Sign the ACAP via the ACAP Portal** - Unsigned ACAP applications will no
-  longer be installable in production environments.
-- [ ] **Migrate manifest to Schema v2** - The `manifest.json` must use Manifest
-  Schema v2 and explicitly declare which AXIS OS versions the app is compatible
-  with.
-- [ ] **Audit for executable stack usage** - Verify that neither the ACAP binary
-  nor any bundled library (libzt, lwIP) uses an executable stack.
-- [ ] **Review HTTP port forwarding under HTTPS-only policy** - OS 13 enforces
-  HTTPS-only connections by default. Evaluate the impact on the port 80 (HTTP)
-  forwarding feature.
-- [x] **HTTPS through the tunnel** - OS 13's web server answers `127.0.0.1` in
-  plain HTTP on every port, 443 included, so forwarded ports connect to
-  `[::1]` instead (verified on 13.0.114 and 12.11.77).
-- [ ] **Review install/uninstall script compliance** - Check any post-install or
-  pre-uninstall scripts against the updated rules introduced in OS 13.
-
-Reference:
-[AXIS OS 13 Breaking Changes](https://www.axis.com/for-developers/news/AXIS-OS-13-breaking-changes)
-| [Full change list](https://help.axis.com/en-us/axis-os#changes-in-axis-os-13)
 
 ## Links
 
