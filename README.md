@@ -43,8 +43,8 @@ stack) with ZeroTierOne 1.16.2 as the core engine, which means:
 
 - **No root required:** runs as the standard unprivileged `sdk` ACAP user (ACAP
   4 builds).
-- **Compatible with AXIS OS 9.x–10.x (ACAP 3 build) and 11.11–13:** see the
-  Compatibility section below.
+- **Compatible with AXIS OS 9.x–10.x (ACAP 3 build, armv7hf) and 11.11–13:**
+  see the Compatibility section below.
 - **No kernel TUN device:** all networking is handled inside the process.
 
 ## Compatibility
@@ -57,6 +57,11 @@ stack) with ZeroTierOne 1.16.2 as the core engine, which means:
 
 > Most cameras use the **ACAP 4** build. Use the **ACAP 3** build only on legacy
 > cameras that don't support ACAP 4 (typically AXIS OS 9–10).
+>
+> **aarch64 cameras on AXIS OS 10.x:** no package fits. The ACAP 3 build is
+> armv7hf only, and the settings page of the ACAP 4 package needs AXIS OS 11.8
+> or later. Upgrade the camera to AXIS OS 11.11 LTS or later and use the ACAP 4
+> build.
 
 Tested on AXIS OS 11.11, 12.11 and 13.
 
