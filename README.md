@@ -39,20 +39,20 @@ configuration. ZeroTier achieves this in a secure, simple, and lightweight way.
 
 The app runs entirely in userspace using
 [libzt](https://github.com/zerotier/libzt) (ZeroTier Sockets SDK + lwIP TCP/IP
-stack) with ZeroTierOne 1.16.0 as the core engine, which means:
+stack) with ZeroTierOne 1.16.2 as the core engine, which means:
 
 - **No root required:** runs as the standard unprivileged `sdk` ACAP user (ACAP
   4 builds).
-- **Compatible with AXIS OS 9.x through 13:** see the Compatibility section
-  below.
+- **Compatible with AXIS OS 9.x–10.x (ACAP 3 build) and 11.11–13:** see the
+  Compatibility section below.
 - **No kernel TUN device:** all networking is handled inside the process.
 
 ## Compatibility
 
 | Build | AXIS OS | Architecture | Notes |
 |---|---|---|---|
-| ACAP 4 (native SDK) | 10.x – 13 | aarch64 | Standard build |
-| ACAP 4 (native SDK) | 10.x – 13 | armv7hf | Standard build |
+| ACAP 4 (native SDK) | 11.11 – 13 | aarch64 | Standard build |
+| ACAP 4 (native SDK) | 11.11 – 13 | armv7hf | Standard build |
 | ACAP 3 (legacy SDK) | 9.x – 10.x | armv7hf | Legacy cameras (`EmbeddedDevelopment.Version=2.x`) |
 
 > Most cameras use the **ACAP 4** build. Use the **ACAP 3** build only on legacy
@@ -62,8 +62,9 @@ Tested on AXIS OS 11.11, 12.11 and 13.
 
 ## Installation
 
-> **Signed packages:** Release `.eap` files are signed with the Axis ACAP
-> signing service and install normally on AXIS OS 12.10 and later.
+> **Signed packages:** The standard `aarch64` and `armv7hf` release packages
+> are signed with the Axis ACAP signing service and install normally on AXIS OS
+> 12.10 and later. The `_acap3` package for legacy cameras is unsigned.
 >
 > **Upgrading from an earlier version?** The signing vendor changed, so
 > installing over a previously installed unsigned build can fail with
@@ -89,8 +90,12 @@ install via the camera's web interface under **Apps -> Add app**.
 5. *(Optional)* If using a **private ZeroTier planet** (self-hosted root server),
    upload your planet file using the **Planet File** field. Leave it empty to use
    the default ZeroTier public infrastructure.
-6. Click **Open** to view the status page and logs.
-7. **Authorize the device:** go to [ZeroTier Central](https://my.zerotier.com)
+6. *(Optional)* Change the **HTTP / HTTPS Proxy Port** (default `8080`) or the
+   **Outbound SOCKS5 Port** (default `1080`) if another app already uses them.
+   The proxies reload with the new port when you save, without leaving the
+   network.
+7. Click **Open** to view the status page and logs.
+8. **Authorize the device:** go to [ZeroTier Central](https://my.zerotier.com)
    (or your private controller), find the camera's Node ID in your network
    members, and check the "Auth" box.
 
@@ -144,6 +149,9 @@ Requirements:
   route, regardless of the app.
 - A ZeroTier member on the target network acting as the gateway for that subnet.
 
+This section applies to the ACAP 4 build only. The ACAP 3 build has no managed
+route support.
+
 Usage: open the app's settings page -> **Managed Routes (Advanced)**.
 
 - Leave the gateway field **blank** to auto-detect it from the network's managed
@@ -166,11 +174,12 @@ Once connected, the camera is reachable from the ZeroTier network via:
 | Service | Address | Purpose |
 |---|---|---|
 | Direct port forwarding | `<zerotier-ip>:configured ports` | Selected camera services over ZeroTier; defaults to HTTP, HTTPS, and RTSP (`80,443,554`) |
-| Inbound SOCKS5 | `<zerotier-ip>:1080` | Reach any camera port from the ZeroTier network |
+| Inbound SOCKS5 | `<zerotier-ip>:1080` | Reach camera ports from the ZeroTier network, except services bound to `127.0.0.1` only |
 | Outbound HTTP CONNECT | `127.0.0.1:8080` * | Camera -> ZeroTier for HTTP/HTTPS |
 | Outbound SOCKS5 | `127.0.0.1:1080` * | Camera -> ZeroTier for SOCKS5-aware apps |
+| Settings API | `127.0.0.1:2202` | The settings page's API in the ACAP 4 build, reached through the camera's reverse proxy (admin only) |
 
-\* *If another VPN ACAP is already listening on port 8080 or 1080, ZeroTier VPN
+\* *ACAP 4 build: if another VPN ACAP is already listening on port 8080 or 1080, ZeroTier VPN
 automatically falls back to the next available port (8181/8282/8383 for HTTP,
 1081/1082/1083 for SOCKS5). The actual port in use is shown in the web UI under
 **Proxy Addresses**.*
@@ -192,9 +201,9 @@ automatically falls back to the next available port (8181/8282/8383 for HTTP,
   (HTTPS), and 554 (RTSP)) on the ZeroTier IP are transparently forwarded to
   the camera's local services. Point your browser or RTSP client directly at
   the ZeroTier IP. Every configured port is reachable by authorized ZeroTier
-  members. Forwarded connections reach the camera on `[::1]`, because the
-  AXIS OS 13 web server answers `127.0.0.1` in plain HTTP on every port, 443
-  included.
+  members. In the ACAP 4 build, forwarded connections reach the camera on
+  `[::1]`, because the AXIS OS 13 web server answers `127.0.0.1` in plain HTTP
+  on every port, 443 included. The ACAP 3 build forwards to `127.0.0.1`.
 - **Inbound SOCKS5 on `<zerotier-ip>:1080`:** configure any SOCKS5-aware client
   to use `<zerotier-ip>:1080` for access to any camera port from the ZeroTier
   network.
