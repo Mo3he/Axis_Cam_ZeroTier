@@ -11,6 +11,8 @@ WORKDIR /opt/app
 
 # ACAP 2.x firmware expects the settings page at the app root, not in html/
 RUN cp html/index.html index.html
+# Shipped in the package so the camera asks for a login (proxy.c writes the target).
+RUN ln -sf ../localdata/status.json html/status.json
 
 # The version is stored directly in package.conf, not injected at build time.
 

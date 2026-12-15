@@ -32,8 +32,11 @@
 #define APP_NAME          "ZeroTier_VPN"
 #define DEFAULT_CONFIG    "/usr/local/packages/ZeroTier_VPN/config.txt"
 #define STATE_DIR         "/usr/local/packages/ZeroTier_VPN/localdata"
-#define STATUS_FILE       "/usr/local/packages/ZeroTier_VPN/html/status.json"
-#define STATUS_FILE_TMP   "/usr/local/packages/ZeroTier_VPN/html/status.json.tmp"
+/* Served as /local/ZeroTier_VPN/status.json through the html/status.json
+   symlink in the package. AXIS OS 9.x asks for a login only for files present
+   at install time, so a file created in html/ at runtime would be public. */
+#define STATUS_FILE       STATE_DIR "/status.json"
+#define STATUS_FILE_TMP   STATE_DIR "/status.json.tmp"
 #define RELAY_BUF_SIZE    8192
 
 /* Transparent port-forwarding: ZeroTier-IP:port → 127.0.0.1:port */
