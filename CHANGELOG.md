@@ -5,8 +5,9 @@ links to its full release notes on GitHub.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## Unreleased
+## 1.16.18-2 - 2026-12-16
 
+- Changes to the app; still upstream 1.16.2.
 - ACAP 3 build (AXIS OS 9.x and 10.x): `/local/ZeroTier_VPN/status.json` now
   needs a camera login. It showed the node ID, ZeroTier IP, network ID and
   proxy ports to anyone, because the camera protects only files that exist
