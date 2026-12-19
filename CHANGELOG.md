@@ -5,6 +5,13 @@ links to its full release notes on GitHub.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## Unreleased
+
+- ACAP 3 build (AXIS OS 9.x and 10.x): ported managed routes from the ACAP 4 build (new ManagedGateway setting and settings page card, route and gateway list in the status file, rejoin when the gateway changes, libzt gateway patch in `acap3/Dockerfile.libzt`), the bind fallback for the proxy ports (8080 to 8181/8282/8383, 1080 to 1081/1082/1083), the check that the network ID is 16 hex digits, and the check that a deauthorized node reports waiting for authorization. Not ported: the `[::1]` and `127.0.0.2` fallback (AXIS OS 12 and 13 web server behavior, not present on 9.x and 10.x) and the settings API on port 2202 (reverse proxies need AXIS OS 11.8 or later). The ACAP 3 base image must be rebuilt (`acap3/build.sh --build-base`).
+- ACAP 4 build: when the managed gateway goes away (the route is removed in ZeroTier Central, or the ManagedGateway setting is cleared), the app now clears the old default gateway and rejoins. Before, it kept sending traffic to a gateway that was no longer there until the app was restarted.
+- Stopping the VPN process now signals its whole process group (the child is started with setpgid, the bridge uses kill(-pid)), so helper processes are not left running after a stop or restart, as in the OpenVPN and OpenConnect apps.
+- The config file and the custom planet file are now created owner-only (0600) from the start, instead of being tightened after they are written (both the ACAP 4 and ACAP 3 builds). A file left by an older build is tightened on the next write.
+
 ## 1.16.18-2 - 2026-12-16
 
 - Changes to the app; still upstream 1.16.2.

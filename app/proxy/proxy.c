@@ -1182,11 +1182,15 @@ int main(int argc, char *argv[]) {
             const char *want_gw = cfg.managed_gateway[0]
                                       ? cfg.managed_gateway : discovered_gw;
             const char *have_gw = getenv("ZTS_LWIP_DEFAULT_GW4");
-            if (want_gw[0] && (!have_gw || strcmp(have_gw, want_gw) != 0)) {
-                setenv("ZTS_LWIP_DEFAULT_GW4", want_gw, 1);
+            if (strcmp(have_gw ? have_gw : "", want_gw) != 0) {
+                if (want_gw[0])
+                    setenv("ZTS_LWIP_DEFAULT_GW4", want_gw, 1);
+                else
+                    unsetenv("ZTS_LWIP_DEFAULT_GW4");
                 snprintf(g_gateway_str, sizeof(g_gateway_str), "%s", want_gw);
                 syslog(LOG_INFO,
-                       "Managed gateway %s — rejoining to install route", want_gw);
+                       "Managed gateway %s — rejoining to update route",
+                       want_gw[0] ? want_gw : "none");
                 zts_net_leave(nwid);
                 current_nwid = 0;
                 zts_util_delay(1500);

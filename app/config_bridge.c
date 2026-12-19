@@ -34,6 +34,21 @@
  * or one app's reverseProxy hits another's. Tailscale uses 2201. */
 #define HTTP_PORT       2202
 
+/* Owner-only from creation; fchmod also tightens a file left by an older build. */
+static FILE *fopen_private(const char *path, const char *mode) {
+    int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
+    if (fd < 0) return NULL;
+    if (fchmod(fd, 0600) < 0) {
+        int saved_errno = errno;
+        close(fd);
+        errno = saved_errno;
+        return NULL;
+    }
+    FILE *f = fdopen(fd, mode);
+    if (!f) close(fd);
+    return f;
+}
+
 static pid_t zt_pid = -1;
 static guint reload_timer_id = 0;
 static AXParameter *g_ax_handle = NULL;
@@ -137,17 +152,22 @@ static ssize_t base64_decode(const char *src, unsigned char **out) {
 static void stop_proxy(void) {
     if (zt_pid <= 0)
         return;
+    /* The child leads its own process group; signal the whole group so
+     * helper processes never orphan. */
+    kill(-zt_pid, SIGTERM);
     kill(zt_pid, SIGTERM);
     /* Poll for up to 3 s so we never block the glib main loop forever. */
     for (int i = 0; i < 30; i++) {
         int status;
         if (waitpid(zt_pid, &status, WNOHANG) == zt_pid) {
+            kill(-zt_pid, SIGKILL);
             zt_pid = -1;
             return;
         }
         usleep(100000);
     }
     syslog(LOG_WARNING, "zerotier-userspace did not exit in 3 s, sending SIGKILL");
+    kill(-zt_pid, SIGKILL);
     kill(zt_pid, SIGKILL);
     waitpid(zt_pid, NULL, 0);
     zt_pid = -1;
@@ -162,10 +182,12 @@ static void start_proxy(void) {
         return;
     }
     if (pid == 0) {
+        setpgid(0, 0);
         execl(ZT_BINARY, "zerotier-userspace", CONFIG_FILE, NULL);
         syslog(LOG_ERR, "execl %s failed: %s", ZT_BINARY, strerror(errno));
         _exit(1);
     }
+    setpgid(pid, pid); /* race-free: also set from the parent */
     zt_pid = pid;
     syslog(LOG_INFO, "zerotier-userspace started (pid %d)", zt_pid);
 }
@@ -254,11 +276,10 @@ static bool update_planet_file(AXParameter *handle) {
             mkdir(dir, 0755);
         }
 
-        FILE *f = fopen(PLANET_FILE, "wb");
+        FILE *f = fopen_private(PLANET_FILE, "wb");
         if (f) {
             fwrite(decoded, 1, (size_t)decoded_len, f);
             fclose(f);
-            chmod(PLANET_FILE, 0600);
             syslog(LOG_INFO, "custom planet file written (%zd bytes)", decoded_len);
         } else {
             syslog(LOG_ERR, "cannot write planet file: %s", strerror(errno));
@@ -305,7 +326,7 @@ static void update_config_file(AXParameter *handle) {
     if (hp <= 0 || hp > 65535) { g_free(http_port);   http_port   = g_strdup("8080"); }
     if (sp <= 0 || sp > 65535) { g_free(socks5_port); socks5_port = g_strdup("1080"); }
 
-    FILE *f = fopen(CONFIG_FILE, "w");
+    FILE *f = fopen_private(CONFIG_FILE, "w");
     if (f) {
         fprintf(f, "network_id=%s\n", network_id   ? network_id   : "");
         fprintf(f, "http_proxy_port=%s\n", http_port   ? http_port   : "8080");
@@ -313,7 +334,6 @@ static void update_config_file(AXParameter *handle) {
         fprintf(f, "forward_ports=%s\n", forward_ports ? forward_ports : "80,443,554");
         fprintf(f, "managed_gateway=%s\n", managed_gateway ? managed_gateway : "");
         fclose(f);
-        chmod(CONFIG_FILE, 0600);
         syslog(LOG_INFO, "config updated (network_id=%s http_port=%s socks5_port=%s)",
                (network_id && *network_id) ? network_id : "(empty)",
                http_port, socks5_port);

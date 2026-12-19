@@ -154,8 +154,8 @@ Requirements:
   route, regardless of the app.
 - A ZeroTier member on the target network acting as the gateway for that subnet.
 
-This section applies to the ACAP 4 build only. The ACAP 3 build has no managed
-route support.
+Both builds support managed routes. The status page shows the installed routes
+and the active gateway in each.
 
 Usage: open the app's settings page -> **Managed Routes (Advanced)**.
 
@@ -184,7 +184,7 @@ Once connected, the camera is reachable from the ZeroTier network via:
 | Outbound SOCKS5 | `127.0.0.1:1080` * | Camera -> ZeroTier for SOCKS5-aware apps |
 | Settings API | `127.0.0.1:2202` | The settings page's API in the ACAP 4 build, reached through the camera's reverse proxy (admin only) |
 
-\* *ACAP 4 build: if another VPN ACAP is already listening on port 8080 or 1080, ZeroTier VPN
+\* *If another VPN ACAP is already listening on port 8080 or 1080, ZeroTier VPN
 automatically falls back to the next available port (8181/8282/8383 for HTTP,
 1081/1082/1083 for SOCKS5). The actual port in use is shown in the web UI under
 **Proxy Addresses**.*
@@ -208,7 +208,7 @@ automatically falls back to the next available port (8181/8282/8383 for HTTP,
   the ZeroTier IP. Every configured port is reachable by authorized ZeroTier
   members. In the ACAP 4 build, forwarded connections reach the camera on
   `[::1]`, because the AXIS OS 13 web server answers `127.0.0.1` in plain HTTP
-  on every port, 443 included. The ACAP 3 build forwards to `127.0.0.1`.
+  on every port, 443 included. The ACAP 3 build forwards to `127.0.0.1`: it runs only on AXIS OS 9.x and 10.x, where the web server has no such per-address behavior, so it has no `[::1]` or `127.0.0.2` fallback. It also has no settings API on port 2202, because reverse proxies need AXIS OS 11.8 or later; its settings page uses `param.cgi`.
 - **Inbound SOCKS5 on `<zerotier-ip>:1080`:** configure any SOCKS5-aware client
   to use `<zerotier-ip>:1080` for access to any camera port from the ZeroTier
   network.

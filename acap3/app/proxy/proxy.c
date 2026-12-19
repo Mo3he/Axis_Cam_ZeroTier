@@ -10,6 +10,7 @@
 #include <ZeroTierSockets.h>
 
 #include <arpa/inet.h>
+#include <ctype.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <netinet/in.h>
@@ -81,6 +82,11 @@ static uint64_t current_nwid = 0;
 
 /* ── status file ─────────────────────────────────────────────────── */
 
+/* Managed-route gateway (empty = none) and JSON array of ZeroTier-pushed routes,
+   refreshed after each (re)join. Written only from the main thread. */
+static char g_gateway_str[ZTS_IP_MAX_STR_LEN] = {0};
+static char g_routes_json[1024] = "[]";
+
 /* Atomically write status.json, the UI's primary source of truth.
    state: starting | waiting_config | waiting_auth | connected | disconnected */
 static void write_status(const char *state, const char *node_id,
@@ -97,6 +103,8 @@ static void write_status(const char *state, const char *node_id,
         "  \"network_id\": \"%s\",\n"
         "  \"http_port\": %d,\n"
         "  \"socks5_port\": %d,\n"
+        "  \"gateway\": \"%s\",\n"
+        "  \"routes\": %s,\n"
         "  \"ts\": %ld\n"
         "}\n",
         state,
@@ -104,10 +112,65 @@ static void write_status(const char *state, const char *node_id,
         zt_ip      ? zt_ip      : "",
         network_id ? network_id : "",
         http_port, socks5_port,
+        g_gateway_str,
+        g_routes_json,
         (long)time(NULL));
     fclose(f);
     rename(STATUS_FILE_TMP, STATUS_FILE);
     chmod(STATUS_FILE, 0644);
+}
+
+/* Record the pushed routes in g_routes_json and return the lwIP default gateway:
+   a 0.0.0.0/0 route's gateway, else the first route with a "via". */
+static void refresh_managed_routes(uint64_t nwid, char *gw_out, size_t gw_len) {
+    if (gw_out && gw_len) gw_out[0] = '\0';
+
+    char json[1024];
+    size_t off = 0;
+    off += snprintf(json + off, sizeof(json) - off, "[");
+
+    char best_gw[ZTS_IP_MAX_STR_LEN] = {0};
+    int  have_default = 0;
+    int  wrote = 0;
+
+    if (zts_core_lock_obtain() == ZTS_ERR_OK) {
+        int count = zts_core_query_route_count(nwid);
+        for (int i = 0; i < count; i++) {
+            char target[ZTS_IP_MAX_STR_LEN] = {0};
+            char via[ZTS_IP_MAX_STR_LEN]    = {0};
+            uint16_t flags = 0, metric = 0;
+            if (zts_core_query_route(nwid, i, target, via,
+                                     ZTS_IP_MAX_STR_LEN, &flags, &metric) != ZTS_ERR_OK)
+                continue;
+
+            /* via "0.0.0.0" (family 0) means an on-link route with no gateway. */
+            const char *via_gw = (via[0] && strcmp(via, "0.0.0.0") != 0) ? via : "";
+
+            if (off < sizeof(json) - 2)
+                off += snprintf(json + off, sizeof(json) - off,
+                                "%s{\"target\":\"%s\",\"via\":\"%s\"}",
+                                (wrote++ ? "," : ""), target, via_gw);
+
+            if (via_gw[0]) {
+                if (strncmp(target, "0.0.0.0", 7) == 0 && !have_default) {
+                    snprintf(best_gw, sizeof(best_gw), "%s", via_gw);
+                    have_default = 1;
+                } else if (!best_gw[0]) {
+                    snprintf(best_gw, sizeof(best_gw), "%s", via_gw);
+                }
+            }
+        }
+        zts_core_lock_release();
+    }
+
+    if (off < sizeof(json) - 2)
+        snprintf(json + off, sizeof(json) - off, "]");
+    else
+        snprintf(json, sizeof(json), "[]");
+
+    snprintf(g_routes_json, sizeof(g_routes_json), "%s", json);
+    if (gw_out && best_gw[0])
+        snprintf(gw_out, gw_len, "%s", best_gw);
 }
 
 /* ── config ──────────────────────────────────────────────────────── */
@@ -117,6 +180,8 @@ typedef struct {
     int  http_proxy_port;   /* loopback HTTP CONNECT proxy port */
     int  socks5_proxy_port; /* loopback outbound SOCKS5 port */
     char forward_ports[256]; /* comma-separated direct forwarding ports */
+    char managed_gateway[ZTS_IP_MAX_STR_LEN]; /* optional ZT gateway for routed
+                                                 subnets; empty = auto-detect */
 } config_t;
 
 static void set_default_forward_ports(void) {
@@ -194,6 +259,8 @@ static bool load_config(const char *path, config_t *cfg) {
             if (p > 0 && p <= 65535) cfg->socks5_proxy_port = p;
         } else if (strcmp(key, "forward_ports") == 0) {
             snprintf(cfg->forward_ports, sizeof(cfg->forward_ports), "%s", val);
+        } else if (strcmp(key, "managed_gateway") == 0) {
+            snprintf(cfg->managed_gateway, sizeof(cfg->managed_gateway), "%s", val);
         }
     }
     fclose(f);
@@ -734,15 +801,36 @@ fail_local:
     return NULL;
 }
 
+/* Binds the configured loopback port, or the next of three alternates when
+   another app holds it: 8080 -> 8181/8282/8383 for HTTP (step 101) and
+   1080 -> 1081/1082/1083 for SOCKS5 (step 1). The port in use goes to the
+   status file and the log. */
+static int bind_with_fallback(int port, int step, const char *what, int *bound) {
+    for (int i = 0; i < 4; i++) {
+        int candidate = port + i * step;
+        if (candidate > 65535)
+            break;
+        int srv = make_local_server(candidate);
+        if (srv >= 0) {
+            if (i > 0)
+                syslog(LOG_WARNING, "%s: 127.0.0.1:%d is in use, using 127.0.0.1:%d instead",
+                       what, port, candidate);
+            *bound = candidate;
+            return srv;
+        }
+    }
+    return -1;
+}
+
 /* HTTP CONNECT proxy accept loop on 127.0.0.1:<configured port>. */
 static void *http_connect_server(void *arg) {
     int port = (int)(intptr_t)arg;
     int my_epoch = atomic_load(&g_server_epoch);
 
-    int srv = make_local_server(port);
+    int srv = bind_with_fallback(port, 101, "http-proxy", &port);
     if (srv < 0) {
-        syslog(LOG_ERR, "http-proxy: failed to bind 127.0.0.1:%d — "
-               "port may be in use; change HTTPProxyPort in Settings", port);
+        syslog(LOG_ERR, "http-proxy: 127.0.0.1:%d and its alternates are in use; "
+               "change HTTPProxyPort in Settings", port);
         return NULL;
     }
     atomic_store(&g_http_port_actual, port);
@@ -851,10 +939,10 @@ static void *local_socks5_server(void *arg) {
     int port = (int)(intptr_t)arg;
     int my_epoch = atomic_load(&g_server_epoch);
 
-    int srv = make_local_server(port);
+    int srv = bind_with_fallback(port, 1, "local-socks5", &port);
     if (srv < 0) {
-        syslog(LOG_ERR, "local-socks5: failed to bind 127.0.0.1:%d — "
-               "port may be in use; change SOCKS5ProxyPort in Settings", port);
+        syslog(LOG_ERR, "local-socks5: 127.0.0.1:%d and its alternates are in use; "
+               "change SOCKS5ProxyPort in Settings", port);
         return NULL;
     }
     atomic_store(&g_local_socks5_port_actual, port);
@@ -992,13 +1080,26 @@ int main(int argc, char *argv[]) {
             continue;
         }
 
-        uint64_t nwid = strtoull(cfg.network_id, NULL, 16);
+        /* A network ID is exactly 16 hex digits; anything else would join a
+           network that does not exist and wait forever for authorization. */
+        bool id_ok = strlen(cfg.network_id) == 16;
+        for (const char *c = cfg.network_id; id_ok && *c; c++)
+            id_ok = isxdigit((unsigned char)*c);
+        uint64_t nwid = id_ok ? strtoull(cfg.network_id, NULL, 16) : 0;
         if (nwid == 0) {
             syslog(LOG_ERR, "Invalid network ID: %s", cfg.network_id);
             for (int i = 0; i < 50 && !shutdown_requested && !reload_requested; i++)
                 zts_util_delay(200);
             if (reload_requested) { reload_requested = 0; continue; }
             continue;
+        }
+
+        /* Our libzt patch reads ZTS_LWIP_DEFAULT_GW4 when the netif is created, so an
+           explicit gateway must be set before joining (auto-detected ones: below). */
+        if (cfg.managed_gateway[0]) {
+            const char *cur = getenv("ZTS_LWIP_DEFAULT_GW4");
+            if (!cur || strcmp(cur, cfg.managed_gateway) != 0)
+                setenv("ZTS_LWIP_DEFAULT_GW4", cfg.managed_gateway, 1);
         }
 
         if (current_nwid != 0 && current_nwid != nwid) {
@@ -1028,11 +1129,15 @@ int main(int argc, char *argv[]) {
                    cfg.network_id, (unsigned long long)zts_node_get_id(),
                    custom_planet ? "your self-hosted ZeroTier controller" : "ZeroTier Central");
         }
-        write_status("waiting_auth", node_hex, NULL, cfg.network_id, 0, 0);
+        /* A listener-only reload stays joined: keep reporting it as connected
+           rather than flashing "waiting for authorization" with no address. */
+        if (!zts_addr_is_assigned(nwid, ZTS_AF_INET))
+            write_status("waiting_auth", node_hex, NULL, cfg.network_id, 0, 0);
 
         int got_addr = 0;
         for (int i = 0; i < 300 && !shutdown_requested && !reload_requested; i++) {
-            if (zts_addr_is_assigned(nwid, ZTS_AF_INET)) {
+            if (zts_addr_is_assigned(nwid, ZTS_AF_INET) &&
+                zts_net_get_status(nwid) == ZTS_NETWORK_STATUS_OK) {
                 got_addr = 1;
                 break;
             }
@@ -1054,6 +1159,33 @@ int main(int argc, char *argv[]) {
         zts_addr_get_str(nwid, ZTS_AF_INET, zt_addr_str, sizeof(zt_addr_str));
         syslog(LOG_INFO, "Address assigned: %s on network %s",
                zt_addr_str, cfg.network_id);
+
+        /* lwIP's default gateway is fixed when the netif is created, so if the
+           wanted gateway changed, rejoin once to recreate the interface. */
+        {
+            char discovered_gw[ZTS_IP_MAX_STR_LEN] = {0};
+            refresh_managed_routes(nwid, discovered_gw, sizeof(discovered_gw));
+
+            const char *want_gw = cfg.managed_gateway[0]
+                                      ? cfg.managed_gateway : discovered_gw;
+            const char *have_gw = getenv("ZTS_LWIP_DEFAULT_GW4");
+            if (strcmp(have_gw ? have_gw : "", want_gw) != 0) {
+                if (want_gw[0])
+                    setenv("ZTS_LWIP_DEFAULT_GW4", want_gw, 1);
+                else
+                    unsetenv("ZTS_LWIP_DEFAULT_GW4");
+                snprintf(g_gateway_str, sizeof(g_gateway_str), "%s", want_gw);
+                syslog(LOG_INFO,
+                       "Managed gateway %s — rejoining to update route",
+                       want_gw[0] ? want_gw : "none");
+                zts_net_leave(nwid);
+                current_nwid = 0;
+                zts_util_delay(1500);
+                continue;
+            }
+            snprintf(g_gateway_str, sizeof(g_gateway_str), "%s",
+                     want_gw[0] ? want_gw : "");
+        }
 
         /* Server threads are detached: a reload retires them and starts a new
            generation, so nothing ever joins them. */
@@ -1103,7 +1235,46 @@ int main(int argc, char *argv[]) {
                      atomic_load(&g_local_socks5_port_actual));
 
         int heartbeat_ticks = 0;
+        int route_ticks = 0;
         while (!shutdown_requested && !reload_requested && !forward_reload_requested) {
+            /* A deauthorized member keeps its address in libzt, so the network
+               status is what tells us the controller revoked it. */
+            int net_status = zts_net_get_status(nwid);
+            if (net_status == ZTS_NETWORK_STATUS_ACCESS_DENIED ||
+                net_status == ZTS_NETWORK_STATUS_NOT_FOUND) {
+                syslog(LOG_WARNING, "Network %s %s — waiting for authorization",
+                       cfg.network_id,
+                       net_status == ZTS_NETWORK_STATUS_NOT_FOUND
+                           ? "no longer exists" : "deauthorized this node");
+                write_status("waiting_auth", node_hex, NULL, cfg.network_id, 0, 0);
+                break;
+            }
+            /* Routes pushed after joining: record them, and rejoin when the
+               gateway changes because lwIP fixes it when the netif is created. */
+            if (++route_ticks >= 6) {
+                route_ticks = 0;
+                char old_routes[sizeof(g_routes_json)];
+                snprintf(old_routes, sizeof(old_routes), "%s", g_routes_json);
+                char discovered_gw[ZTS_IP_MAX_STR_LEN] = {0};
+                refresh_managed_routes(nwid, discovered_gw, sizeof(discovered_gw));
+                if (!cfg.managed_gateway[0] &&
+                    strcmp(discovered_gw, g_gateway_str) != 0) {
+                    syslog(LOG_INFO, "Managed gateway changed to %s — rejoining",
+                           discovered_gw[0] ? discovered_gw : "none");
+                    if (discovered_gw[0])
+                        setenv("ZTS_LWIP_DEFAULT_GW4", discovered_gw, 1);
+                    else
+                        unsetenv("ZTS_LWIP_DEFAULT_GW4");
+                    snprintf(g_gateway_str, sizeof(g_gateway_str), "%s", discovered_gw);
+                    break;
+                }
+                if (strcmp(old_routes, g_routes_json) != 0) {
+                    syslog(LOG_INFO, "Managed routes updated: %s", g_routes_json);
+                    write_status("connected", node_hex, zt_addr_str, cfg.network_id,
+                                 atomic_load(&g_http_port_actual),
+                                 atomic_load(&g_local_socks5_port_actual));
+                }
+            }
             /* With custom planets, root keepalives can drop and ZeroTier silently
                loses membership without exiting; rejoin so the proxy recovers. */
             if (!zts_addr_is_assigned(nwid, ZTS_AF_INET)) {
@@ -1117,8 +1288,8 @@ int main(int argc, char *argv[]) {
                after syslog rotates the initial startup messages out. */
             if (++heartbeat_ticks >= 60) {
                 heartbeat_ticks = 0;
-                syslog(LOG_INFO, "ZeroTier VPN is running — "
-                       "IP: %s | Forward ports configured | SOCKS5: %s:%d | "
+                  syslog(LOG_INFO, "ZeroTier VPN is running — "
+                      "IP: %s | Forward ports configured | SOCKS5: %s:%d | "
                        "HTTP proxy: 127.0.0.1:%d | Outbound SOCKS5: 127.0.0.1:%d",
                        zt_addr_str, zt_addr_str, SOCKS5_PORT,
                        atomic_load(&g_http_port_actual),
@@ -1143,7 +1314,7 @@ int main(int argc, char *argv[]) {
         zts_util_delay(ACCEPT_POLL_MS * 3);
 
         if (preserve_network && !full_reload) {
-            syslog(LOG_INFO, "Reloading forwarded ports without leaving network");
+            syslog(LOG_INFO, "Reloading listeners without leaving network");
             continue;
         }
 
