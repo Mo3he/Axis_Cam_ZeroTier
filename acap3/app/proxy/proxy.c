@@ -128,17 +128,22 @@ extern int zts_set_default_gw4(const char *gw);
    ("" for none), without leaving the network: connections stay up. The variable
    is for interfaces libzt creates later, after a new address or a rejoin. */
 static void use_gateway(const char *gw) {
+    static char refused[ZTS_IP_MAX_STR_LEN];
+    struct in_addr addr;
+    if (gw[0] && inet_pton(AF_INET, gw, &addr) != 1) {
+        if (strcmp(gw, refused) != 0)
+            syslog(LOG_WARNING, "Managed gateway %s is not an IPv4 address: using none", gw);
+        snprintf(refused, sizeof(refused), "%s", gw);
+        gw = "";
+    }
     if (gw[0])
         setenv("ZTS_LWIP_DEFAULT_GW4", gw, 1);
     else
         unsetenv("ZTS_LWIP_DEFAULT_GW4");
-    int changed = zts_set_default_gw4(gw);
-    if (changed < 0) {
-        syslog(LOG_WARNING, "Managed gateway %s is not an IPv4 address: using none", gw);
-        zts_set_default_gw4("");
-    } else if (strcmp(gw, g_gateway_str) != 0)
+    zts_set_default_gw4(gw);
+    if (strcmp(gw, g_gateway_str) != 0)
         syslog(LOG_INFO, "Managed gateway: %s", gw[0] ? gw : "none");
-    snprintf(g_gateway_str, sizeof(g_gateway_str), "%s", changed < 0 ? "" : gw);
+    snprintf(g_gateway_str, sizeof(g_gateway_str), "%s", gw);
 }
 
 /* Record the pushed routes in g_routes_json and return the lwIP default gateway:
@@ -172,7 +177,9 @@ static void refresh_managed_routes(uint64_t nwid, char *gw_out, size_t gw_len) {
                                 "%s{\"target\":\"%s\",\"via\":\"%s\"}",
                                 (wrote++ ? "," : ""), target, via_gw);
 
-            if (via_gw[0]) {
+            /* Only IPv4: the gateway is lwIP's IPv4 default gateway. */
+            struct in_addr v4;
+            if (via_gw[0] && inet_pton(AF_INET, via_gw, &v4) == 1) {
                 if (strncmp(target, "0.0.0.0", 7) == 0 && !have_default) {
                     snprintf(best_gw, sizeof(best_gw), "%s", via_gw);
                     have_default = 1;
@@ -1256,11 +1263,11 @@ int main(int argc, char *argv[]) {
                 snprintf(old_routes, sizeof(old_routes), "%s", g_routes_json);
                 char discovered_gw[ZTS_IP_MAX_STR_LEN] = {0};
                 refresh_managed_routes(nwid, discovered_gw, sizeof(discovered_gw));
-                bool new_gw = !cfg.managed_gateway[0] &&
-                              strcmp(discovered_gw, g_gateway_str) != 0;
-                if (new_gw)
-                    use_gateway(discovered_gw);
-                if (new_gw || strcmp(old_routes, g_routes_json) != 0) {
+                /* Every time, in case libzt made the interface anew meanwhile. */
+                char old_gw[sizeof(g_gateway_str)];
+                snprintf(old_gw, sizeof(old_gw), "%s", g_gateway_str);
+                use_gateway(cfg.managed_gateway[0] ? cfg.managed_gateway : discovered_gw);
+                if (strcmp(old_gw, g_gateway_str) != 0 || strcmp(old_routes, g_routes_json) != 0) {
                     syslog(LOG_INFO, "Managed routes updated: %s", g_routes_json);
                     write_status("connected", node_hex, zt_addr_str, cfg.network_id,
                                  atomic_load(&g_http_port_actual),
