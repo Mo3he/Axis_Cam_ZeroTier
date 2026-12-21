@@ -1,7 +1,7 @@
 /**
  * ACAP parameter bridge for the ZeroTier userspace VPN: mirrors axparameter into
  * CONFIG_FILE, runs zerotier-userspace as a watchdogged child and, on changes,
- * restarts it (PlanetFile), sends SIGUSR1 (rejoin) or SIGUSR2 (listeners only).
+ * restarts it (PlanetFile), sends SIGUSR1 (rejoin) or SIGUSR2 (gateway and listeners).
  * Also serves a loopback settings API as a param.cgi fallback.
  *
  * Runs as the unprivileged 'sdk' ACAP user; no root or CAP_NET_ADMIN needed.
@@ -362,9 +362,9 @@ static gboolean debounced_restart(gpointer G_GNUC_UNUSED data) {
      * setting that needs the process back. Restarting the node costs minutes of
      * connectivity because peers keep sending to its previous UDP endpoint. */
     node_restart = strcmp(current.planet_file, g_last_params.planet_file) != 0;
-    rejoin = strcmp(current.network_id, g_last_params.network_id) != 0 ||
-             strcmp(current.managed_gateway, g_last_params.managed_gateway) != 0;
-    listener_reload = strcmp(current.forward_ports, g_last_params.forward_ports) != 0 ||
+    rejoin = strcmp(current.network_id, g_last_params.network_id) != 0;
+    listener_reload = strcmp(current.managed_gateway, g_last_params.managed_gateway) != 0 ||
+                      strcmp(current.forward_ports, g_last_params.forward_ports) != 0 ||
                       strcmp(current.http_port, g_last_params.http_port) != 0 ||
                       strcmp(current.socks5_port, g_last_params.socks5_port) != 0;
     clear_parameter_snapshot();
