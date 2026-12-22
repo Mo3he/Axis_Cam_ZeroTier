@@ -879,7 +879,7 @@
             return fetch(API_URL, {
                 method: 'POST',
                 credentials: 'same-origin',
-                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-ZeroTier-Action': 'save' },
                 body: name + '=' + encodeURIComponent(value)
             })
             .then(function(r) { return r.ok ? r.text() : Promise.reject(); })
