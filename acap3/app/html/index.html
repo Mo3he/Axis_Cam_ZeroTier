@@ -1,532 +1,133 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <title>ZeroTier VPN</title>
-    <style>
-        :root {
-            --bg: #0f1117;
-            --surface: #181b23;
-            --surface2: #1e2230;
-            --border: #262a35;
-            --text: #e4e6ed;
-            --muted: #8b8fa3;
-            --accent: #f4b56a;
-            --green: #22c55e;
-            --yellow: #f59e0b;
-            --red: #ef4444;
-            --radius: 10px;
-            --mono: 'SF Mono', SFMono-Regular, Consolas, 'Liberation Mono', Menlo, monospace;
-        }
-
-        [data-theme="light"] {
-            --bg: #f5f6f8;
-            --surface: #ffffff;
-            --surface2: #f0f1f4;
-            --border: #e0e3e8;
-            --text: #1a1a2e;
-            --muted: #6b7084;
-            --accent: #c8813a;
-        }
-
-        * { box-sizing: border-box; margin: 0; padding: 0; }
-
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-            background: var(--bg);
-            color: var(--text);
-            padding: 20px;
-            font-size: 14px;
-            max-width: 720px;
-            margin: 0 auto;
-            line-height: 1.5;
-        }
-
-        .header {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            margin-bottom: 20px;
-        }
-        .header-left {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-        .header h1 {
-            font-size: 18px;
-            font-weight: 700;
-        }
-        .theme-btn {
-            background: var(--surface);
-            border: 1px solid var(--border);
-            color: var(--muted);
-            cursor: pointer;
-            border-radius: 8px;
-            padding: 6px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
-        .theme-btn:hover { color: var(--text); border-color: var(--muted); }
-        .theme-btn svg { width: 16px; height: 16px; }
-
-        .card {
-            background: var(--surface);
-            border: 1px solid var(--border);
-            border-radius: var(--radius);
-            padding: 20px;
-            margin-bottom: 14px;
-        }
-        .card-title {
-            font-size: 11px;
-            font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 0.6px;
-            color: var(--muted);
-            margin-bottom: 14px;
-        }
-
-        .status-banner {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            padding: 14px 16px;
-            border-radius: 8px;
-            margin-bottom: 16px;
-        }
-        .status-banner.connected { background: rgba(34,197,94,0.1); border: 1px solid rgba(34,197,94,0.2); }
-        .status-banner.connecting { background: rgba(245,158,11,0.1); border: 1px solid rgba(245,158,11,0.2); }
-        .status-banner.disconnected { background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.2); }
-
-        .dot {
-            width: 10px;
-            height: 10px;
-            border-radius: 50%;
-            flex-shrink: 0;
-        }
-        .status-banner.connected .dot { background: var(--green); box-shadow: 0 0 0 3px rgba(34,197,94,0.2); }
-        .status-banner.connecting .dot { background: var(--yellow); box-shadow: 0 0 0 3px rgba(245,158,11,0.2); animation: pulse 1.5s infinite; }
-        .status-banner.disconnected .dot { background: var(--red); box-shadow: 0 0 0 3px rgba(239,68,68,0.2); }
-
-        @keyframes pulse {
-            0%, 100% { opacity: 1; }
-            50% { opacity: 0.4; }
-        }
-
-        .status-text {
-            font-size: 14px;
-            font-weight: 600;
-        }
-        .status-banner.connected .status-text { color: var(--green); }
-        .status-banner.connecting .status-text { color: var(--yellow); }
-        .status-banner.disconnected .status-text { color: var(--red); }
-
-        .status-time {
-            margin-left: auto;
-            font-size: 12px;
-            color: var(--muted);
-            font-family: var(--mono);
-        }
-
-        .auth-block {
-            background: rgba(245,158,11,0.08);
-            border: 1px solid rgba(245,158,11,0.2);
-            border-radius: 8px;
-            padding: 16px;
-            margin-bottom: 16px;
-        }
-        .auth-block p {
-            font-size: 13px;
-            color: var(--muted);
-            margin-bottom: 8px;
-        }
-        .auth-block code {
-            display: block;
-            font-size: 12px;
-            color: var(--accent);
-            word-break: break-all;
-            font-family: var(--mono);
-        }
-
-        .info-grid {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 12px;
-        }
-        .info-item {
-            background: var(--surface2);
-            border-radius: 8px;
-            padding: 12px 14px;
-        }
-        .info-label {
-            font-size: 11px;
-            font-weight: 600;
-            text-transform: uppercase;
-            letter-spacing: 0.4px;
-            color: var(--muted);
-            margin-bottom: 4px;
-        }
-        .info-value {
-            font-size: 14px;
-            font-weight: 600;
-            font-family: var(--mono);
-            word-break: break-all;
-        }
-        .info-value.dim { color: var(--muted); font-weight: 400; }
-
-        .log-controls {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 10px;
-        }
-        .log-badge {
-            font-size: 11px;
-            color: var(--muted);
-            font-family: var(--mono);
-        }
-        .log-toggle {
-            font-size: 12px;
-            color: var(--accent);
-            background: none;
-            border: none;
-            cursor: pointer;
-            font-weight: 600;
-        }
-        .log-toggle:hover { text-decoration: underline; }
-
-        .log-box {
-            background: var(--surface2);
-            border: 1px solid var(--border);
-            border-radius: 8px;
-            padding: 14px;
-            max-height: 400px;
-            overflow-y: auto;
-            font-family: var(--mono);
-            font-size: 11.5px;
-            line-height: 1.7;
-            color: var(--muted);
-            white-space: pre-wrap;
-            word-break: break-all;
-        }
-        .log-box .log-line { display: block; }
-        .log-box .log-line:hover { background: rgba(244,181,106,0.06); }
-        .log-line .ts { color: var(--muted); opacity: 0.6; }
-        .log-line .msg-info { color: var(--accent); }
-        .log-line .msg-warn { color: var(--yellow); }
-        .log-line .msg-err { color: var(--red); }
-        .log-line .msg-ok { color: var(--green); }
-
-        .refresh-bar {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 6px;
-            padding: 8px;
-            font-size: 11px;
-            color: var(--muted);
-        }
-
-        .config-row {
-            display: flex;
-            gap: 8px;
-            align-items: center;
-        }
-        .config-input {
-            flex: 1;
-            background: var(--surface2);
-            border: 1px solid var(--border);
-            border-radius: 6px;
-            color: var(--text);
-            font-family: var(--mono);
-            font-size: 13px;
-            padding: 8px 12px;
-            outline: none;
-            transition: border-color 0.15s;
-        }
-        .config-input:focus { border-color: var(--accent); }
-        .config-input::placeholder { color: var(--muted); }
-        .config-btn {
-            background: var(--accent);
-            color: #fff;
-            border: none;
-            border-radius: 6px;
-            padding: 8px 16px;
-            font-size: 13px;
-            font-weight: 600;
-            cursor: pointer;
-            white-space: nowrap;
-            transition: opacity 0.15s;
-        }
-        .config-btn:hover { opacity: 0.85; }
-        .config-btn:disabled { opacity: 0.5; cursor: default; }
-        .config-msg {
-            font-size: 12px;
-            margin-top: 6px;
-            min-height: 16px;
-        }
-        .config-msg.ok { color: var(--green); }
-        .config-msg.err { color: var(--red); }
-
-        .file-label {
-            display: inline-block;
-            background: var(--surface2);
-            border: 1px solid var(--border);
-            border-radius: 6px;
-            color: var(--muted);
-            font-size: 13px;
-            padding: 8px 12px;
-            cursor: pointer;
-            flex: 1;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            transition: border-color 0.15s;
-        }
-        .file-label:hover { border-color: var(--muted); color: var(--text); }
-        .file-input-hidden { display: none; }
-        .planet-status {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-            font-size: 12px;
-            color: var(--muted);
-            margin-top: 8px;
-        }
-        .planet-status .dot-sm {
-            width: 7px; height: 7px;
-            border-radius: 50%;
-            flex-shrink: 0;
-            background: var(--muted);
-        }
-        .planet-status.custom .dot-sm { background: var(--accent); }
-        .planet-status.default .dot-sm { background: var(--green); }
-
-        /* Update banner */
-        .update-banner {
-            display: none;
-            align-items: center;
-            gap: 10px;
-            padding: 12px 16px;
-            border-radius: 8px;
-            margin-bottom: 14px;
-            background: rgba(244,181,106,0.1);
-            border: 1px solid rgba(244,181,106,0.2);
-        }
-        .update-banner.visible { display: flex; }
-        .update-banner .update-text { flex: 1; font-size: 13px; color: var(--text); }
-        .update-banner .update-text strong { color: var(--accent); }
-        .update-btn {
-            display: inline-flex;
-            align-items: center;
-            gap: 5px;
-            background: var(--accent);
-            color: #fff;
-            text-decoration: none;
-            font-weight: 600;
-            font-size: 12px;
-            padding: 6px 14px;
-            border-radius: 6px;
-            white-space: nowrap;
-        }
-        .update-btn:hover { opacity: 0.9; }
-
-        @media (max-width: 480px) {
-            body { padding: 14px; }
-            .info-grid { grid-template-columns: 1fr; }
-        }
-    </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ZeroTier VPN</title>
+<link rel="stylesheet" href="style.css">
+<script src="page.js"></script>
+<style>
+  .update-banner { display: none; }
+  .update-banner.visible { display: block; }
+  #routes-box:not(:empty) { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
+  .field .toolbar { margin-bottom: 6px; }
+  .file-input-hidden { position: absolute; width: 1px; height: 1px; opacity: 0; }
+  .file-input-hidden:focus-visible { outline: none; }
+  label.btn:has(+ .file-input-hidden:focus-visible) { outline: 2px solid var(--signal); outline-offset: 1px; }
+  .planet-status.custom .dot { background: var(--success); }
+</style>
 </head>
 <body>
+  <header>
+    <span class="app">ZeroTier VPN</span>
+    <span id="status-banner" class="state connecting" role="status"><span class="dot"></span><span id="status-text" class="text">Checking...</span><span id="status-time" class="time"></span></span>
+    <button id="theme" type="button" title="Light or dark" aria-label="Light or dark"></button>
+  </header>
+  <nav>
+    <a href="#connection" data-icon="connection">Connection</a>
+    <a href="#settings" data-icon="settings">Settings</a>
+    <a href="#log" data-icon="log">Log</a>
+    <a href="https://github.com/Mo3he/Axis_Cam_ZeroTier" class="source" data-icon="source" target="_blank" rel="noopener">Source and licenses</a>
+  </nav>
 
-<div class="header">
-    <div class="header-left">
-        <h1>ZeroTier VPN</h1>
-    </div>
-    <button class="theme-btn" id="themeToggle" aria-label="Toggle theme">
-        <svg id="iconSun" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-             stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/>
-            <line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/>
-            <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/>
-            <line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/>
-            <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
-        </svg>
-        <svg id="iconMoon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-             stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none">
-            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
-        </svg>
-    </button>
-</div>
+  <main class="page">
+  <div id="update-banner" class="notice update-banner">
+    Update available: <strong id="update-version"></strong>
+    <a id="update-link" href="https://github.com/Mo3he/Axis_Cam_ZeroTier/releases/latest" target="_blank" rel="noopener">Download</a>
+  </div>
 
-<div class="card">
-    <div class="card-title">Network Configuration</div>
-    <div class="config-row">
-        <input class="config-input" id="nwid-input" type="text"
-               maxlength="16" placeholder="16-char Network ID (e.g. cf719fd540524be0)"
-               autocomplete="off" spellcheck="false" />
-        <button class="config-btn" id="nwid-save">Save</button>
+  <section class="view" data-view="connection">
+    <div class="title"><h1>Connection</h1><span class="sub">Refreshed every 5 seconds</span></div>
+    <div class="toolbar">
+      <button id="check-update-btn" type="button">Check for Updates</button>
     </div>
-    <div class="config-msg" id="nwid-msg"></div>
-</div>
+    <div id="auth-block" class="notice" style="display:none">
+      Authorize this device in <a href="https://my.zerotier.com" target="_blank" rel="noopener">ZeroTier Central</a>. Node ID: <code id="auth-node-id" class="mono"></code>
+    </div>
+    <div class="card" id="info-card" style="display:none">
+      <h2>ZeroTier</h2>
+      <dl class="facts">
+        <div><dt>ZeroTier IP</dt><dd id="zt-ip">-</dd></div>
+        <div><dt>Node ID</dt><dd id="zt-node">-</dd></div>
+        <div><dt>Network</dt><dd id="zt-network">-</dd></div>
+        <div><dt>Inbound SOCKS5</dt><dd id="zt-socks">-</dd></div>
+      </dl>
+    </div>
+    <div class="card" id="proxy-card" style="display:none">
+      <h2>Proxy addresses</h2>
+      <dl class="facts">
+        <div><dt>HTTP Proxy<small>For the camera's global proxy and MQTT</small></dt><dd id="proxy-http">-</dd></div>
+        <div><dt>HTTPS Proxy</dt><dd id="proxy-https">-</dd></div>
+        <div><dt>SOCKS5 (Outbound)<small>For ACAP apps</small></dt><dd id="proxy-socks-out">-</dd></div>
+        <div><dt>SOCKS5 (Inbound)<small>From other ZeroTier members</small></dt><dd id="proxy-socks-in">-</dd></div>
+      </dl>
+      <div id="routes-box" class="mono"></div>
+    </div>
+    <div class="card empty" id="info-none">The addresses show here when the camera is connected. The <a href="#log">log</a> shows what the app is doing.</div>
+  </section>
 
-<div class="card">
-    <div class="card-title">Proxy Port Settings</div>
-    <div style="font-size:12px;color:var(--muted);margin-bottom:12px;">
-        Directly forward these camera ports over ZeroTier. Use commas, for example
-        <span style="font-family:var(--mono);">80,443,554,22</span>. Every listed port
-        is reachable by authorized ZeroTier members.
+  <section class="view" data-view="settings" hidden>
+    <div class="title"><h1>Settings</h1><span class="sub">Each setting is saved on its own</span></div>
+    <div class="card">
+      <h2>Network</h2>
+      <div class="row">
+        <label for="nwid-input">Network ID</label>
+        <div class="help">16 characters, from ZeroTier Central. Leave empty to disconnect.</div>
+        <div class="field"><div class="with-button"><input id="nwid-input" type="text" placeholder="16-char Network ID (e.g. cf719fd540524be0)" maxlength="16" spellcheck="false" autocomplete="off"><button id="nwid-save" type="button">Save</button></div>
+          <div class="msg" id="nwid-msg" role="status"></div></div>
+      </div>
     </div>
-    <div class="config-row" style="margin-bottom:12px;">
-        <input class="config-input" id="forward-ports-input" type="text"
-               placeholder="80,443,554" autocomplete="off" spellcheck="false" />
-        <button class="config-btn" id="forward-ports-save">Save</button>
+    <div class="card">
+      <h2>Ports</h2>
+      <div class="row">
+        <label for="forward-ports-input">Forwarded ports</label>
+        <div class="help">Directly forward these camera ports over ZeroTier. Use commas, for example <span class="mono">80,443,554,22</span>. Every listed port is reachable by authorized ZeroTier members.</div>
+        <div class="field"><div class="with-button"><input id="forward-ports-input" type="text" placeholder="80,443,554" spellcheck="false" autocomplete="off"><button id="forward-ports-save" type="button">Save</button></div>
+          <div class="msg" id="forward-ports-msg" role="status"></div></div>
+      </div>
+      <div class="row">
+        <label for="http-port-input">HTTP / HTTPS Proxy Port</label>
+        <div class="help">A port on the camera itself. Change it if another app already uses the default (8080). The proxy restarts when you save.</div>
+        <div class="field"><div class="with-button"><input id="http-port-input" type="number" min="1" max="65535" placeholder="8080"><button id="http-port-save" type="button">Save</button></div></div>
+      </div>
+      <div class="row">
+        <label for="socks5-port-input">Outbound SOCKS5 Port</label>
+        <div class="help">A port on the camera itself. Change it if another app already uses the default (1080). The proxy restarts when you save.</div>
+        <div class="field"><div class="with-button"><input id="socks5-port-input" type="number" min="1" max="65535" placeholder="1080"><button id="socks5-port-save" type="button">Save</button></div>
+          <div class="msg" id="port-msg" role="status"></div></div>
+      </div>
     </div>
-    <div class="config-msg" id="forward-ports-msg"></div>
-    <div style="font-size:12px;color:var(--muted);margin-bottom:12px;">
-        Set the loopback ports this app listens on. Change these if another app
-        is already using the defaults (8080 / 1080). The proxy will restart when
-        you save.
+    <div class="card">
+      <h2>Advanced</h2>
+      <div class="row">
+        <label for="gw-input">Gateway for managed routes</label>
+        <div class="help">Reach devices on a subnet behind a ZeroTier gateway (e.g. a VMS on a routed LAN). Leave blank to auto-detect it from the network's managed routes. A ZeroTier member on the target network must be configured as the gateway for that subnet.</div>
+        <div class="field"><div class="with-button"><input id="gw-input" type="text" placeholder="ZeroTier gateway IP (blank = auto)" spellcheck="false" autocomplete="off"><button id="gw-save" type="button">Save</button></div>
+          <div class="msg" id="gw-msg" role="status"></div></div>
+      </div>
+      <div class="row">
+        <label>Custom planet</label>
+        <div class="help">For a self-hosted controller.</div>
+        <div class="field"><div class="toolbar">
+            <label class="btn" id="planet-label" for="planet-input">Choose planet file…</label>
+            <input class="file-input-hidden" type="file" id="planet-input" accept="*/*">
+            <button id="planet-save" type="button" disabled>Upload</button>
+            <button id="planet-clear" type="button">Reset</button>
+          </div>
+          <div class="planet-status" id="planet-status"><span class="dot"></span> <span id="planet-status-text">Loading…</span></div>
+          <div class="msg" id="planet-msg" role="status"></div></div>
+      </div>
     </div>
-    <div class="info-grid" style="margin-bottom:12px;">
-        <div>
-            <div class="info-label" style="margin-bottom:4px;">HTTP / HTTPS Proxy Port</div>
-            <div class="config-row">
-                <input class="config-input" id="http-port-input" type="number"
-                       min="1" max="65535" placeholder="8080" style="max-width:120px;" />
-                <button class="config-btn" id="http-port-save">Save</button>
-            </div>
-        </div>
-        <div>
-            <div class="info-label" style="margin-bottom:4px;">Outbound SOCKS5 Port</div>
-            <div class="config-row">
-                <input class="config-input" id="socks5-port-input" type="number"
-                       min="1" max="65535" placeholder="1080" style="max-width:120px;" />
-                <button class="config-btn" id="socks5-port-save">Save</button>
-            </div>
-        </div>
-    </div>
-    <div class="config-msg" id="port-msg"></div>
-</div>
+  </section>
 
-<div class="card">
-    <div class="card-title">Custom Planet (Self-Hosted Controller)</div>
-    <div class="config-row">
-        <label class="file-label" id="planet-label" for="planet-input">Choose planet file…</label>
-        <input class="file-input-hidden" type="file" id="planet-input" accept="*/*" />
-        <button class="config-btn" id="planet-save" disabled>Upload</button>
-        <button class="config-btn" id="planet-clear" style="background:var(--surface2);color:var(--text);border:1px solid var(--border);">Reset</button>
+  <section class="view" data-view="log" hidden>
+    <div class="title"><h1>Log</h1><span class="sub" id="log-count"></span></div>
+    <div class="toolbar">
+      <button id="log-scroll-btn" type="button">Scroll to bottom</button>
     </div>
-    <div class="planet-status" id="planet-status">
-        <span class="dot-sm"></span><span id="planet-status-text">Loading…</span>
-    </div>
-    <div class="config-msg" id="planet-msg"></div>
-</div>
-
-<div id="status-banner" class="status-banner connecting">
-    <span class="dot"></span>
-    <span id="status-text" class="status-text">Checking...</span>
-    <span id="status-time" class="status-time"></span>
-</div>
-
-<div id="update-banner" class="update-banner">
-    <div class="update-text">Update available: <strong id="update-version"></strong></div>
-    <a id="update-link" class="update-btn" href="https://github.com/Mo3he/Axis_Cam_ZeroTier/releases/latest" target="_blank" rel="noopener">
-        <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-        Download
-    </a>
-</div>
-
-<div id="auth-block" class="auth-block" style="display:none;">
-    <p>Authorize this device in <a href="https://my.zerotier.com" target="_blank"
-       style="color:var(--accent);">ZeroTier Central</a>:</p>
-    <p>Node ID: <code id="auth-node-id"></code></p>
-</div>
-
-<div class="card">
-    <div class="card-title">Managed Routes (Advanced)</div>
-    <div style="font-size:12px;color:var(--muted);margin-bottom:12px;">
-        Reach devices on a subnet behind a ZeroTier gateway (e.g. a VMS on a
-        routed LAN). Leave the gateway blank to auto-detect it from the
-        network's managed routes. A ZeroTier member on the target network must
-        be configured as the gateway for that subnet.
-    </div>
-    <div class="config-row">
-        <input class="config-input" id="gw-input" type="text"
-               placeholder="ZeroTier gateway IP (blank = auto)"
-               autocomplete="off" spellcheck="false" />
-        <button class="config-btn" id="gw-save">Save</button>
-    </div>
-    <div class="config-msg" id="gw-msg"></div>
-    <div id="routes-box" style="margin-top:10px;font-family:var(--mono);font-size:12px;color:var(--muted);"></div>
-</div>
-
-<div class="card" id="info-card" style="display:none;">
-    <div class="card-title">Connection Details</div>
-    <div class="info-grid">
-        <div class="info-item">
-            <div class="info-label">ZeroTier IP</div>
-            <div class="info-value" id="zt-ip">-</div>
-        </div>
-        <div class="info-item">
-            <div class="info-label">Node ID</div>
-            <div class="info-value" id="zt-node">-</div>
-        </div>
-        <div class="info-item">
-            <div class="info-label">Network</div>
-            <div class="info-value" id="zt-network">-</div>
-        </div>
-        <div class="info-item">
-            <div class="info-label">Inbound SOCKS5</div>
-            <div class="info-value" id="zt-socks">-</div>
-        </div>
-    </div>
-</div>
-
-<div class="card" id="proxy-card" style="display:none;">
-    <div class="card-title">Proxy Addresses</div>
-    <div class="info-grid">
-        <div class="info-item">
-            <div class="info-label">HTTP Proxy</div>
-            <div class="info-value" id="proxy-http" style="font-size:12px;">-</div>
-        </div>
-        <div class="info-item">
-            <div class="info-label">HTTPS Proxy</div>
-            <div class="info-value" id="proxy-https" style="font-size:12px;">-</div>
-        </div>
-        <div class="info-item">
-            <div class="info-label">SOCKS5 (Outbound)</div>
-            <div class="info-value" id="proxy-socks-out" style="font-size:12px;">-</div>
-        </div>
-        <div class="info-item">
-            <div class="info-label">SOCKS5 (Inbound)</div>
-            <div class="info-value" id="proxy-socks-in">-</div>
-        </div>
-    </div>
-</div>
-
-<div class="card">
-    <div class="log-controls">
-        <div class="card-title" style="margin-bottom:0;">Service Log</div>
-        <div style="display:flex;gap:10px;align-items:center;">
-            <span id="log-count" class="log-badge"></span>
-            <button class="log-toggle" id="log-scroll-btn">Scroll to bottom</button>
-        </div>
-    </div>
-    <div class="log-box" id="log-box">Loading logs...</div>
-</div>
-
-<div class="refresh-bar">
-    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-         stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <polyline points="23 4 23 10 17 10"/>
-        <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
-    </svg>
-    <span>Auto-refresh every 5s</span>
-    <span style="opacity:0.4;">·</span>
-    <button class="log-toggle" id="check-update-btn">Check for Updates</button>
-</div>
+    <div class="log-box" id="log-box" tabindex="0">Loading logs...</div>
+  </section>
+  </main>
 
 <script>
 (function() {
@@ -536,33 +137,6 @@
     var logBox = document.getElementById('log-box');
     var autoScroll = true;
 
-    // Theme
-    var toggle = document.getElementById('themeToggle');
-    var sun = document.getElementById('iconSun');
-    var moon = document.getElementById('iconMoon');
-    var root = document.documentElement;
-
-    function applyTheme(t) {
-        if (t === 'light') {
-            root.setAttribute('data-theme', 'light');
-            sun.style.display = 'none';
-            moon.style.display = 'block';
-        } else {
-            root.removeAttribute('data-theme');
-            sun.style.display = 'block';
-            moon.style.display = 'none';
-        }
-    }
-    var stored = localStorage.getItem('zt-acap-theme');
-    if (stored) applyTheme(stored);
-    else if (window.matchMedia('(prefers-color-scheme: light)').matches) applyTheme('light');
-
-    toggle.addEventListener('click', function() {
-        var next = root.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
-        localStorage.setItem('zt-acap-theme', next);
-        applyTheme(next);
-    });
-
     // Log scroll
     document.getElementById('log-scroll-btn').addEventListener('click', function() {
         logBox.scrollTop = logBox.scrollHeight;
@@ -571,6 +145,9 @@
     logBox.addEventListener('scroll', function() {
         autoScroll = logBox.scrollHeight - logBox.scrollTop - logBox.clientHeight < 40;
     });
+
+    // A hidden box cannot scroll: go to the newest line when the log is opened.
+    document.querySelector('[data-view="log"]').addEventListener('viewshown', () => { logBox.scrollTop = logBox.scrollHeight; autoScroll = true; });
 
     // Cache helpers
     function cacheSet(k, v) { if (v) try { localStorage.setItem('zt-' + k, v); } catch(e){} }
@@ -611,6 +188,7 @@
                      httpPort: null, socks5OutPort: null };
         }
         // starting | waiting_config
+        if (s.state === 'waiting_config') openFirst('settings');
         return { state: 'connecting', ip: null, node: node, network: net,
                  httpPort: null, socks5OutPort: null };
     }
@@ -688,7 +266,7 @@
         document.getElementById('log-count').textContent = lines.length + ' lines';
 
         if (lines.length === 0) {
-            logBox.innerHTML = '<span class="log-line"><span class="msg-info">Log buffer is empty — the syslog has rotated. The service status above reflects the live app state.</span></span>';
+            logBox.innerHTML = '<span class="log-line"><span class="msg-info">Log buffer is empty — the syslog has rotated. The state at the top is the live state of the app.</span></span>';
             return;
         }
 
@@ -713,7 +291,7 @@
         var info = document.getElementById('info-card');
         var proxy = document.getElementById('proxy-card');
 
-        banner.className = 'status-banner ' + r.state;
+        banner.className = 'state ' + r.state;
         var labels = { connected: 'Connected', connecting: 'Connecting...', disconnected: 'Stopped' };
         statusText.textContent = labels[r.state];
 
@@ -726,11 +304,8 @@
 
         if (r.state === 'connected') {
             document.getElementById('zt-ip').textContent = r.ip || '-';
-            document.getElementById('zt-ip').className = 'info-value' + (r.ip ? '' : ' dim');
             document.getElementById('zt-node').textContent = r.node || '-';
-            document.getElementById('zt-node').className = 'info-value' + (r.node ? '' : ' dim');
             document.getElementById('zt-network').textContent = r.network || '-';
-            document.getElementById('zt-network').className = 'info-value' + (r.network ? '' : ' dim');
             document.getElementById('zt-socks').textContent = r.ip ? r.ip + ':1080' : '-';
             document.getElementById('proxy-socks-in').textContent = r.ip ? r.ip + ':1080' : '-';
 
@@ -746,11 +321,12 @@
             info.style.display = 'none';
             proxy.style.display = 'none';
         }
+        document.getElementById('info-none').hidden = r.state === 'connected';
 
         var routesBox = document.getElementById('routes-box');
         if (routesBox) {
             if (r.state === 'connected' && r.routes && r.routes.length) {
-                var rh = '<div style="margin-bottom:4px;color:var(--text);">Managed routes'
+                var rh = '<div>Managed routes'
                        + (r.gateway ? ' · active gateway ' + escHtml(r.gateway) : '')
                        + ':</div>';
                 rh += r.routes.map(function(rt) {
@@ -828,7 +404,7 @@
 
     function setMsg(txt, cls) {
         nwidMsg.textContent = txt;
-        nwidMsg.className = 'config-msg ' + (cls || '');
+        nwidMsg.className = 'msg ' + (cls || '');
     }
 
     fetch(PARAM_URL + '?action=list&group=root.' + APP + '.NetworkID',
@@ -877,7 +453,7 @@
 
     function setPlanetMsg(txt, cls) {
         planetMsg.textContent = txt;
-        planetMsg.className = 'config-msg ' + (cls || '');
+        planetMsg.className = 'msg ' + (cls || '');
     }
 
     function setPlanetStatus(hasCustom) {
@@ -993,7 +569,7 @@
 
     function setPortMsg(txt, cls) {
         portMsg.textContent = txt;
-        portMsg.className = 'config-msg ' + (cls || '');
+        portMsg.className = 'msg ' + (cls || '');
     }
 
     function savePort(paramName, value, btnEl) {
@@ -1044,7 +620,7 @@
 
     function setForwardPortsMsg(txt, cls) {
         forwardPortsMsg.textContent = txt;
-        forwardPortsMsg.className = 'config-msg ' + (cls || '');
+        forwardPortsMsg.className = 'msg ' + (cls || '');
     }
 
     function normalizeForwardPorts(value) {
@@ -1087,7 +663,7 @@
 
     function setGwMsg(t, c) {
         gwMsg.textContent = t;
-        gwMsg.className = 'config-msg ' + (c || '');
+        gwMsg.className = 'msg ' + (c || '');
     }
 
     fetch(PARAM_URL + '?action=list&group=root.' + APP + '.ManagedGateway',
@@ -1165,7 +741,5 @@
     checkForUpdate(false);
 })();
 </script>
-
-<footer style="text-align:center;font-size:12px;opacity:.7;margin:24px 0 16px">Source code and licenses: <a href="https://github.com/Mo3he/Axis_Cam_ZeroTier" target="_blank" rel="noopener" style="color:inherit">github.com/Mo3he/Axis_Cam_ZeroTier</a></footer>
 </body>
 </html>
