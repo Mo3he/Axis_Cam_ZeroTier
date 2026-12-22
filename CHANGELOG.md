@@ -19,6 +19,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   connections through ZeroTier stay up. Before, the app left the network and
   joined it again, which took up to three minutes on some cameras. Both the
   ACAP 4 and ACAP 3 builds; this needed a new function in the libzt patch.
+- A setting changed through the camera's own API (`param.cgi`) in the moment the
+  app starts is now used about 5 seconds later. Before, the app could miss it
+  and work with the old value until its next restart.
 
 ## 1.16.18-3 - 2026-12-19
 
