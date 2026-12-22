@@ -1345,8 +1345,9 @@ cleanup:
     syslog(LOG_INFO, "Shutting down ZeroTier node");
     if (current_nwid != 0)
         zts_net_leave(current_nwid);
-    zts_node_stop();
     syslog(LOG_INFO, "zerotier-userspace stopped");
-    closelog();
-    return 0;
+    /* zts_node_stop() does not wait for libzt's threads, and ours are detached:
+       a normal exit destroys libzt's global objects under them (signal 11 now
+       and then). End all threads at once instead; nothing is left to save. */
+    _exit(0);
 }

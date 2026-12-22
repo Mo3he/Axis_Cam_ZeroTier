@@ -10,7 +10,7 @@ COPY ./LICENSE /opt/app/LICENSE
 WORKDIR /opt/app
 
 # ACAP 2.x firmware expects the settings page at the app root, not in html/
-RUN cp html/index.html html/style.css html/page.js .
+RUN cp html/index.html html/style.css html/page.js html/menu.js html/update.js .
 # Shipped in the package so the camera asks for a login (proxy.c writes the target).
 RUN ln -sf ../localdata/status.json html/status.json
 

@@ -81,6 +81,10 @@ Download the `.eap` for your camera from the
 [latest release](https://github.com/Mo3he/Axis_Cam_ZeroTier/releases/latest) and
 install via the camera's web interface under **Apps -> Add app**.
 
+The settings page tells when there is a newer version. For that, the browser that
+shows the page (not the camera) asks GitHub for the newest release, at most once a day
+and when you press *Check for updates*.
+
 ## Configuration
 
 ### Via the web UI
