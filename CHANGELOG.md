@@ -14,6 +14,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   The camera's own API can still be misused this way, which Axis
   [can't change](https://www.axis.com/files/faq/Advisory_Cross-Site_Request_Forgery.pdf):
   don't open other websites while logged in as an administrator.
+- A new managed gateway (a route added, changed or removed in ZeroTier Central,
+  or the ManagedGateway setting) takes effect without leaving the network, so
+  connections through ZeroTier stay up. Before, the app left the network and
+  joined it again, which took up to three minutes on some cameras. Both the
+  ACAP 4 and ACAP 3 builds; this needed a new function in the libzt patch.
 
 ## 1.16.18-3 - 2026-12-19
 

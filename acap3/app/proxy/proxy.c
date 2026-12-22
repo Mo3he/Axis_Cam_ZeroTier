@@ -120,6 +120,32 @@ static void write_status(const char *state, const char *node_id,
     chmod(STATUS_FILE, 0644);
 }
 
+/* From our libzt patch (libzt/patch_nodeservice.py): sets the default gateway of
+   the interfaces that exist now; "" for none. Returns how many it changed. */
+extern int zts_set_default_gw4(const char *gw);
+
+/* Send traffic for addresses outside the ZeroTier subnet through this gateway
+   ("" for none), without leaving the network: connections stay up. The variable
+   is for interfaces libzt creates later, after a new address or a rejoin. */
+static void use_gateway(const char *gw) {
+    static char refused[ZTS_IP_MAX_STR_LEN];
+    struct in_addr addr;
+    if (gw[0] && inet_pton(AF_INET, gw, &addr) != 1) {
+        if (strcmp(gw, refused) != 0)
+            syslog(LOG_WARNING, "Managed gateway %s is not an IPv4 address: using none", gw);
+        snprintf(refused, sizeof(refused), "%s", gw);
+        gw = "";
+    }
+    if (gw[0])
+        setenv("ZTS_LWIP_DEFAULT_GW4", gw, 1);
+    else
+        unsetenv("ZTS_LWIP_DEFAULT_GW4");
+    zts_set_default_gw4(gw);
+    if (strcmp(gw, g_gateway_str) != 0)
+        syslog(LOG_INFO, "Managed gateway: %s", gw[0] ? gw : "none");
+    snprintf(g_gateway_str, sizeof(g_gateway_str), "%s", gw);
+}
+
 /* Record the pushed routes in g_routes_json and return the lwIP default gateway:
    a 0.0.0.0/0 route's gateway, else the first route with a "via". */
 static void refresh_managed_routes(uint64_t nwid, char *gw_out, size_t gw_len) {
@@ -151,7 +177,9 @@ static void refresh_managed_routes(uint64_t nwid, char *gw_out, size_t gw_len) {
                                 "%s{\"target\":\"%s\",\"via\":\"%s\"}",
                                 (wrote++ ? "," : ""), target, via_gw);
 
-            if (via_gw[0]) {
+            /* Only IPv4: the gateway is lwIP's IPv4 default gateway. */
+            struct in_addr v4;
+            if (via_gw[0] && inet_pton(AF_INET, via_gw, &v4) == 1) {
                 if (strncmp(target, "0.0.0.0", 7) == 0 && !have_default) {
                     snprintf(best_gw, sizeof(best_gw), "%s", via_gw);
                     have_default = 1;
@@ -1160,31 +1188,10 @@ int main(int argc, char *argv[]) {
         syslog(LOG_INFO, "Address assigned: %s on network %s",
                zt_addr_str, cfg.network_id);
 
-        /* lwIP's default gateway is fixed when the netif is created, so if the
-           wanted gateway changed, rejoin once to recreate the interface. */
         {
             char discovered_gw[ZTS_IP_MAX_STR_LEN] = {0};
             refresh_managed_routes(nwid, discovered_gw, sizeof(discovered_gw));
-
-            const char *want_gw = cfg.managed_gateway[0]
-                                      ? cfg.managed_gateway : discovered_gw;
-            const char *have_gw = getenv("ZTS_LWIP_DEFAULT_GW4");
-            if (strcmp(have_gw ? have_gw : "", want_gw) != 0) {
-                if (want_gw[0])
-                    setenv("ZTS_LWIP_DEFAULT_GW4", want_gw, 1);
-                else
-                    unsetenv("ZTS_LWIP_DEFAULT_GW4");
-                snprintf(g_gateway_str, sizeof(g_gateway_str), "%s", want_gw);
-                syslog(LOG_INFO,
-                       "Managed gateway %s — rejoining to update route",
-                       want_gw[0] ? want_gw : "none");
-                zts_net_leave(nwid);
-                current_nwid = 0;
-                zts_util_delay(1500);
-                continue;
-            }
-            snprintf(g_gateway_str, sizeof(g_gateway_str), "%s",
-                     want_gw[0] ? want_gw : "");
+            use_gateway(cfg.managed_gateway[0] ? cfg.managed_gateway : discovered_gw);
         }
 
         /* Server threads are detached: a reload retires them and starts a new
@@ -1249,26 +1256,18 @@ int main(int argc, char *argv[]) {
                 write_status("waiting_auth", node_hex, NULL, cfg.network_id, 0, 0);
                 break;
             }
-            /* Routes pushed after joining: record them, and rejoin when the
-               gateway changes because lwIP fixes it when the netif is created. */
+            /* Routes pushed after joining: record them, and follow the gateway. */
             if (++route_ticks >= 6) {
                 route_ticks = 0;
                 char old_routes[sizeof(g_routes_json)];
                 snprintf(old_routes, sizeof(old_routes), "%s", g_routes_json);
                 char discovered_gw[ZTS_IP_MAX_STR_LEN] = {0};
                 refresh_managed_routes(nwid, discovered_gw, sizeof(discovered_gw));
-                if (!cfg.managed_gateway[0] &&
-                    strcmp(discovered_gw, g_gateway_str) != 0) {
-                    syslog(LOG_INFO, "Managed gateway changed to %s — rejoining",
-                           discovered_gw[0] ? discovered_gw : "none");
-                    if (discovered_gw[0])
-                        setenv("ZTS_LWIP_DEFAULT_GW4", discovered_gw, 1);
-                    else
-                        unsetenv("ZTS_LWIP_DEFAULT_GW4");
-                    snprintf(g_gateway_str, sizeof(g_gateway_str), "%s", discovered_gw);
-                    break;
-                }
-                if (strcmp(old_routes, g_routes_json) != 0) {
+                /* Every time, in case libzt made the interface anew meanwhile. */
+                char old_gw[sizeof(g_gateway_str)];
+                snprintf(old_gw, sizeof(old_gw), "%s", g_gateway_str);
+                use_gateway(cfg.managed_gateway[0] ? cfg.managed_gateway : discovered_gw);
+                if (strcmp(old_gw, g_gateway_str) != 0 || strcmp(old_routes, g_routes_json) != 0) {
                     syslog(LOG_INFO, "Managed routes updated: %s", g_routes_json);
                     write_status("connected", node_hex, zt_addr_str, cfg.network_id,
                                  atomic_load(&g_http_port_actual),
