@@ -5,8 +5,9 @@ links to its full release notes on GitHub.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## Unreleased
+## 1.16.18-4 - 2026-12-23
 
+- Changes to the app; still upstream 1.16.2.
 - **Security:** another website could change the app's settings through the
   browser of somebody who was logged in to the camera. Changes now need the
   header `X-ZeroTier-Action`, which other websites can't send. Scripts that change
