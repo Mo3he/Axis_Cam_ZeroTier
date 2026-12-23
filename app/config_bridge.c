@@ -678,6 +678,13 @@ int main(void) {
     openlog(APP_NAME, LOG_PID, LOG_USER);
     syslog(LOG_INFO, "starting");
 
+    /* First, before a library installs GLib's signal handler: a stop that arrives
+     * while the app starts (AXIS OS restarts it right after an install) waits for
+     * the main loop. Added later, it was lost, and AXIS OS killed the app after 90 s. */
+    GMainLoop *loop = g_main_loop_new(NULL, FALSE);
+    g_unix_signal_add(SIGTERM, signal_handler, loop);
+    g_unix_signal_add(SIGINT,  signal_handler, loop);
+
     AXParameter *handle = ax_parameter_new(APP_NAME, &error);
     if (!handle) {
         syslog(LOG_ERR, "ax_parameter_new: %s",
@@ -704,11 +711,6 @@ int main(void) {
     }
 
     http_server_start(handle);
-
-    GMainLoop *loop = g_main_loop_new(NULL, FALSE);
-
-    g_unix_signal_add(SIGTERM, signal_handler, loop);
-    g_unix_signal_add(SIGINT,  signal_handler, loop);
 
     g_timeout_add_seconds(60, watchdog_cb, NULL);
 

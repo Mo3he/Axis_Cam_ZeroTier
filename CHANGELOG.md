@@ -32,6 +32,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   can be dismissed.
 - The menu can be reduced to its icons, with the button at the left of the header.
 - Fixed: the app could crash (signal 11) while it was being stopped.
+- Asked to stop while it was still starting, as right after an update, the app
+  could miss that and stop only after up to 90 seconds. It now stops at once.
+- ACAP 3 package: the page now tells about a newer version. It could not read
+  the version the camera shows for this package.
 
 ## 1.16.18-3 - 2026-12-19
 
