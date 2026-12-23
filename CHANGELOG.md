@@ -36,6 +36,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   could miss that and stop only after up to 90 seconds. It now stops at once.
 - ACAP 3 package: the page now tells about a newer version. It could not read
   the version the camera shows for this package.
+- After an update, the browser fetches the page's new style and script files by itself.
+  Before, it could go on using the old ones, and the page looked wrong until a forced refresh.
 
 ## 1.16.18-3 - 2026-12-19
 
