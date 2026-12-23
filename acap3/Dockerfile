@@ -42,6 +42,7 @@ RUN . /opt/axis/acapsdk/environment-setup* && \
 # create-package.sh writes, e.g. APPTYPE="native" instead of the arch; repack.
 # The version is read first: create-package.sh rewrites package.conf without VERSION=,
 # and a package with empty APP*VERSION fields is refused by the camera (upload error 13).
+# The -4 of 1.16.18-4 is left out: the camera would list 1.16-18-4, which the page's update check can't read.
 RUN . /opt/axis/acapsdk/environment-setup* && \
     PKGVER=$(sed -n 's/^VERSION=//p' package.conf) && \
     [ -n "$PKGVER" ] || { echo 'package.conf has no VERSION=' >&2; exit 1; } && \
@@ -49,7 +50,7 @@ RUN . /opt/axis/acapsdk/environment-setup* && \
     EAP=$(ls *.eap) && \
     MAJOR=$(echo $PKGVER | cut -d. -f1) && \
     MINOR=$(echo $PKGVER | cut -d. -f2) && \
-    MICRO=$(echo $PKGVER | cut -d. -f3) && \
+    MICRO=$(echo ${PKGVER%%-*} | cut -d. -f3) && \
     mkdir -p /tmp/eapfix && tar -xzf "$EAP" -C /tmp/eapfix && \
     sed -i \
         -e 's/APPTYPE="native"/APPTYPE="armv7hf"/' \
